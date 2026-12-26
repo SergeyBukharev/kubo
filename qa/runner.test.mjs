@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Box3, Color, Group } from 'three';
+import { createRunner, runnerColors } from '../public/runner.js';
+
+function bounds(runner) {
+  runner.root.updateMatrixWorld(true);
+  return new Box3().setFromObject(runner.root, true);
+}
+
+test('the kitten blinks, moves both paws and flicks its tail in one skinned mesh', () => {
+  const model = createRunner();
+  const [mesh] = model.root.children;
+  assert.ok(mesh.isSkinnedMesh && model.root.children.length === 1);
+  assert.ok(mesh.geometry.index.count < 10000 * 3);
+  const body = ['tail', 'leftPaw', 'rightPaw', 'eyes'].map(name => model.root.getObjectByName(name));
+  assert.ok(body.every(joint => joint?.isBone));
+  const initial = body.map(joint => joint.rotation.clone());
+  let blinked = false;
+  for (let i = 0; i < 240; i++) {
+    model.animate(1 / 60, { grounded: true, started: false });
+    if (body[3].scale.y < 0.28) blinked = true;
+  }
+  assert.ok(blinked);
+  assert.ok(body.slice(0,3).every((joint, i) => !joint.rotation.equals(initial[i])));
+  model.dispose();
+});
+
+test('the rabbit ears follow a jump and the pilot has no animal ears or tail', () => {
+  const rabbit = createRunner(0, 'rabbit');
+  const pilot = createRunner(0, 'human');
+  const ears = ['leftEar', 'rightEar'].map(name => rabbit.root.getObjectByName(name));
+  assert.ok(ears.every(ear => ear?.isBone));
+  const start = ears.map(ear => ear.rotation.clone());
+  for (let i = 0; i < 10; i++) rabbit.animate(1 / 60, { grounded: false, vy: 8 });
+  assert.ok(ears.every((ear, i) => !ear.rotation.equals(start[i])));
+  assert.equal(pilot.root.getObjectByName('leftEar'), undefined);
+  assert.equal(pilot.root.getObjectByName('tail'), undefined);
+  assert.ok(rabbit.root.getObjectByName('tail')?.isBone);
+  rabbit.dispose();
+  pilot.dispose();
+});
+
+test('runners spawn with feet on the platform and matching player height', () => {
+  assert.equal(new Set(runnerColors).size, 8);
+  for (const [i, color] of runnerColors.entries()) {
+    assert.match(color, /^#[0-9a-f]{6}$/i);
+    for (const skin of ['cat', 'rabbit', 'human']) {
+      const model = createRunner(i, skin);
+      assert.ok(model.root instanceof Group);
+      assert.equal(model.root.children.length, 1);
+      const mesh = model.root.children[0];
+      assert.ok(mesh.isSkinnedMesh && mesh.geometry.index.count < 10000 * 3, skin);
+      const { min, max } = bounds(model);
+      assert.ok(Math.abs(min.y) < 0.002, `${skin} feet at ${min.y}`);
+      assert.ok(Math.abs(max.y - 1.75) < 0.01, `${skin} height ${max.y}`);
+      model.dispose();
+    }
+  }
+});
+
+test('movement changes the pose without overwriting world position or direction', () => {
+  const model = createRunner();
+  const scene = new Group();
+  scene.add(model.root);
+  model.root.position.set(2, 3, -5);
+  model.root.rotation.y = 0.42;
+  const movement = { vx: 0, vz: -7, vy: 0, grounded: true };
+  const poses = [];
+  for (const state of [
+    movement,
+    { ...movement, grounded: false, vy: 8 },
+    { ...movement, grounded: false, vy: -8 },
+    { ...movement, vz: 0 },
+    { ...movement, vz: 0, finished: true }
+  ]) {
+    for (let i = 0; i < 12; i++) model.animate(1 / 60, state);
+    const box = bounds(model);
+    assert.deepEqual(model.root.position.toArray(), [2, 3, -5]);
+    assert.equal(model.root.rotation.y, 0.42);
+    assert.ok(box.min.y > 2.96 && box.max.y < 5.3);
+    assert.ok(!poses.some(other => other.equals(box)));
+    poses.push(box);
+  }
+  model.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('a second player can change pose and disconnect without recoloring or moving the first', () => {
+  function wearing(model, hex) {
+    const target = new Color(hex), actual = new Color();
+    let found = false;
+    model.root.traverseVisible(object => {
+      const colors = object.geometry?.attributes.color;
+      if (!colors) return;
+      for (let i = 0; i < colors.count; i++) {
+        if (actual.fromBufferAttribute(colors, i).getHex() === target.getHex()) {
+          found = true;
+          break;
+        }
+      }
+    });
+    return found;
+  }
+  const first = createRunner(0);
+  const initial = bounds(first);
+  const second = createRunner(1);
+  const scene = new Group();
+  scene.add(first.root, second.root);
+  second.animate(0.1, { vy: 9, grounded: false });
+  assert.ok(wearing(second, runnerColors[1]));
+  assert.ok(!wearing(second, runnerColors[0]));
+  second.dispose();
+  assert.equal(first.root.parent, scene);
+  assert.ok(initial.equals(bounds(first)));
+  assert.ok(wearing(first, runnerColors[0]));
+  assert.ok(!wearing(first, runnerColors[1]));
+  first.dispose();
+});

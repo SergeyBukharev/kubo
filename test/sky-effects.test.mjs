@@ -1,0 +1,94 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {levels} from '../public/levels.js'
+import {buildWorld} from '../public/world.js'
+import {createDaylight} from '../public/daylight.js'
+import {createShockwave} from '../public/shockwave.js'
+
+function recorder(){
+  const draws=[],copies=[]
+  return {
+    draws,copies,
+    domElement:{width:640,height:1280,getBoundingClientRect:()=>({left:20,top:30,width:320,height:640})},
+    getDrawingBufferSize(size){return size.set(this.domElement.width,this.domElement.height)},
+    getRenderTarget(){return null},setRenderTarget(){},
+    getClearColor(){},getClearAlpha(){return 1},setClearColor(){},
+    render(scene){draws.push(scene)},
+    copyFramebufferToTexture(frame){copies.push(frame)}
+  }
+}
+
+test('clouds occlude mountains in the same depth pass and drift independently',()=>{
+  const renderer=recorder(),camera=new T.PerspectiveCamera()
+  const world=buildWorld(new T.Scene(),levels[0],renderer,12)
+  world(0,camera,[])
+  const landscape=renderer.draws[0].children.filter(node=>node.isMesh)
+  assert.equal(landscape.length,2)
+  assert.ok(landscape.every(m=>m.material.depthTest&&m.material.depthWrite))
+  world(20,camera,[])
+  const moving=landscape.filter(mesh=>mesh.position.x!==0)
+  assert.equal(moving.length,1)
+  const [clouds]=moving
+  const range=landscape.find(mesh=>mesh!==clouds).geometry
+  range.computeBoundingBox()
+  const inverse=Array.from({length:clouds.count},(_,i)=>{
+    const matrix=new T.Matrix4()
+    clouds.getMatrixAt(i,matrix)
+    return matrix.invert()
+  })
+  // Check the whole base rim at both extremes of the wind. Leave margin
+  // inside the unit sphere to account for the low-poly approximation.
+  const vertices=range.attributes.position,point=new T.Vector3(),local=new T.Vector3()
+  for(const drift of [-3,3]){
+    for(let i=0;i<vertices.count;i++){
+      point.fromBufferAttribute(vertices,i)
+      if(point.y!==range.boundingBox.min.y)continue
+      point.x-=drift
+      assert.ok(inverse.some(m=>local.copy(point).applyMatrix4(m).lengthSq()<.84**2))
+    }
+  }
+})
+
+test('sky follows an off-centre perspective camera in the editor',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,200)
+  const sky=createDaylight(scene,{renderer:recorder(),clouds:new T.Mesh(),editor:true})
+  camera.setViewOffset(900,600,0,100,700,500)
+  camera.rotation.y=.6
+  sky.update(camera,12)
+  const uniforms=scene.children.find(child=>child.isMesh).material.uniforms
+  const ray=new T.Vector3(0,0,-1).unproject(camera).normalize()
+  const {x,y}=uniforms.offset.value
+  const sample=new T.Vector3(x,y,-1).applyMatrix3(uniforms.basis.value).normalize()
+  assert.ok(sample.distanceTo(ray)<1e-6)
+})
+
+test('wave starts at the popup, reaches all corners and stops copying frames',t=>{
+  const renderer=recorder(),scene=new T.Scene(),camera=new T.Camera()
+  let time=50
+  t.mock.method(performance,'now',()=>time)
+  const motion={matches:false}
+  const wave=createShockwave(renderer,motion)
+  const popup={left:100,top:200,width:160,height:40}
+  wave.render(scene,camera)
+  assert.equal(renderer.copies.length,0)
+  wave.trigger(popup)
+  wave.render(scene,camera)
+  const u=renderer.draws.at(-1).children[0].material.uniforms
+  assert.deepEqual(u.center.value.toArray(),[160,450])
+  assert.deepEqual(u.viewport.value.toArray(),[320,640])
+  assert.equal(u.front.value,0)
+  assert.equal(renderer.copies[0].image.width,640)
+  time+=710
+  wave.render(scene,camera)
+  assert.ok(u.front.value>=Math.hypot(160-60,450)-20)
+  time+=400
+  wave.render(scene,camera)
+  assert.equal(renderer.copies.length,2)
+  assert.equal(wave.active,false)
+  motion.matches=true
+  wave.trigger(popup)
+  wave.render(scene,camera)
+  assert.equal(renderer.copies.length,2)
+  assert.equal(renderer.draws.at(-1),scene)
+})

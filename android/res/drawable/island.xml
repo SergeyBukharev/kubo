@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android vector version of public/island.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="22" android:translateY="24">
+        <path android:fillColor="#72402e" android:pathData="M7 35 33 26 57 36 54 50 31 60 12 50Z"/>
+        <path android:fillColor="#ba6a38" android:pathData="m7 34 24 9v17l-19 -10Z"/>
+        <path android:fillColor="#2ba348" android:pathData="m4 30 27 -9 29 9v10L31 51 4 40Z"/>
+        <path android:fillColor="#66c830" android:pathData="m4 30 27 8v13L4 40Z"/>
+        <path android:fillColor="#b1f54a" android:pathData="M4 30 31 21 60 30 31 41Z"/>
+        <path android:strokeColor="#542e28" android:strokeWidth="4" android:pathData="M21 33V22m20 6V14"/>
+        <path android:fillColor="#0f806b" android:pathData="M10 26 21 6 31 26 21 29Zm17 -5L40 0l13 21 -12 4Z"/>
+        <path android:fillColor="#35c253" android:pathData="M10 26 21 6v23Zm17 -5L40 0l1 25Z"/>
+        <path android:fillColor="#ffffff" android:pathData="m33 34 5 -4 5 1 -4 4Z"/>
+    </group>
+</vector>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12233e">
+  <title>Конструктор трасс · KUBO Sky Run</title>
+  <link rel="icon" href="/island.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/editor.css">
+  <script type="importmap">
+    {"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}
+  </script>
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="back-icon" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4"/></symbol>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8Z"/></symbol>
+    <symbol id="publish-icon" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5"/></symbol>
+    <symbol id="share-icon" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m0 12-6-4"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6m-6-6h11q7 0 7 8"/></symbol>
+    <symbol id="fit-icon" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="player-icon" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M3 8V4h4m10 0h4v4"/></symbol>
+    <symbol id="up-icon" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+    <symbol id="sun-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+    <symbol id="moon-icon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/></symbol>
+    <symbol id="now-icon" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 0 6M4 4v5h5m3-2v5l3 2"/></symbol>
+    <symbol id="plus-icon" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="minus-icon" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="left-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="remove-icon" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m-9 0 1 13q0 2 2 2h6q2 0 2-2l1-13m-8 4v6m4-6v6"/></symbol>
+    <symbol id="normal-icon" viewBox="0 0 24 24"><path d="m2 10 10-5 10 5-10 5-10-5v5l10 5 10-5v-5m-10 5v5"/></symbol>
+    <symbol id="check-icon" viewBox="0 0 24 24"><path d="M5 21V4c5-3 9 3 15 0v10c-6 3-10-3-15 0"/></symbol>
+    <symbol id="spring-icon" viewBox="0 0 24 24"><path d="m5 10 7-6 7 6m-14 6 7-6 7 6M4 21h16"/></symbol>
+    <symbol id="ice-icon" viewBox="0 0 24 24"><path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M4 11l3-2-1-4m12 14-1-4 3-2M4 13l3 2-1 4M18 5l-1 4 3 2"/></symbol>
+  </svg>
+
+  <header>
+    <a href="/" class="square" id="back" title="Вернуться в игру" aria-label="Вернуться в игру"><svg><use href="#back-icon"/></svg></a>
+    <h1><b>KUBO</b> Конструктор</h1>
+    <button id="settings" aria-label="Название и тема трассы" title="Название и тема трассы">
+      <span id="title">Моя трасса</span>
+      <svg><use href="#edit-icon"/></svg>
+      <small id="saved" role="status">Загрузка…</small>
+    </button>
+    <button id="test" title="Проверить трассу"><svg><use href="#play-icon"/></svg>Тест</button>
+    <button id="publish" class="primary" aria-label="Опубликовать" title="Опубликовать"><svg><use href="#publish-icon"/></svg><span>Опубликовать</span></button>
+  </header>
+
+  <main>
+    <section id="view" aria-label="Предпросмотр трассы">
+      <canvas id="scene" aria-label="Тяните остров для перемещения, небо для поворота. Для высоты используйте стрелки вверх и вниз, Ctrl с левой кнопкой или зажатое колёсико."></canvas>
+      <strong id="marker" aria-hidden="true" hidden></strong>
+      <strong id="spawn" aria-label="Место появления игрока" hidden>Старт</strong>
+      <div class="tools history">
+        <button class="square" id="undo" aria-label="Отменить" title="Отменить (Ctrl+Z)" disabled><svg><use href="#undo-icon"/></svg></button>
+        <button class="square" id="redo" aria-label="Повторить" title="Повторить (Ctrl+Y)" disabled><svg class="flip"><use href="#undo-icon"/></svg></button>
+      </div>
+      <div class="tools lighting" role="group" aria-label="Освещение в редакторе">
+        <svg aria-hidden="true"><use id="light-icon" href="#sun-icon"/></svg>
+        <output id="time-display" for="time"></output>
+        <input type="range" id="time" min="0" max="1439" step="1" aria-label="Время суток" title="Время суток в редакторе">
+        <button id="now" class="square" aria-label="Вернуть местное время" title="Вернуть местное время"><svg><use href="#now-icon"/></svg></button>
+      </div>
+      <div class="tools camera">
+        <button class="square" id="zoom-in" aria-label="Приблизить" title="Приблизить"><svg><use href="#plus-icon"/></svg></button>
+        <button class="square" id="zoom-out" aria-label="Отдалить" title="Отдалить"><svg><use href="#minus-icon"/></svg></button>
+        <button class="square" id="fit" aria-label="Показать всю трассу" title="Показать всю трассу"><svg><use href="#fit-icon"/></svg></button>
+        <button id="third-person" aria-pressed="false" title="Показать трассу со старта от третьего лица"><svg><use href="#player-icon"/></svg><span>От 3-го лица</span></button>
+      </div>
+      <div class="tools elevation" role="group" aria-label="Высота выбранной платформы">
+        <button class="square" id="raise" aria-label="Поднять платформу на полметра" aria-keyshortcuts="ArrowUp" title="Поднять на 0,5 м (↑)"><svg><use href="#up-icon"/></svg></button>
+        <output id="height-value" for="y"></output>
+        <button class="square" id="lower" aria-label="Опустить платформу на полметра" aria-keyshortcuts="ArrowDown" title="Опустить на 0,5 м (↓)"><svg><use href="#up-icon"/></svg></button>
+      </div>
+      <p id="hint">Тяните остров для переноса, небо для поворота камеры.<br>Для высоты зажмите Ctrl + ЛКМ или колёсико и тяните.</p>
+      <p id="notice" role="alert" hidden></p>
+    </section>
+
+    <section class="panel" aria-label="Свойства платформы">
+      <div class="row navigation">
+        <button id="previous" class="square" aria-label="Предыдущая платформа"><svg><use href="#left-icon"/></svg></button>
+        <label class="picker">
+          <span class="desktop">Платформа</span> <strong id="position" aria-live="polite"></strong>
+          <select id="platform" aria-label="Выбрать платформу"></select>
+        </label>
+        <button id="next" class="square" aria-label="Следующая платформа"><svg class="flip"><use href="#left-icon"/></svg></button>
+        <button id="remove" class="square" aria-label="Удалить платформу" title="Удалить платформу"><svg><use href="#remove-icon"/></svg></button>
+      </div>
+      <div class="controls">
+        <div id="types" class="options" role="group" aria-label="Тип платформы">
+          <button data-type="normal"><svg><use href="#normal-icon"/></svg>Обычная</button>
+          <button data-type="check"><svg><use href="#check-icon"/></svg>Чекпоинт</button>
+          <button data-type="spring"><svg><use href="#spring-icon"/></svg>Пружина</button>
+          <button data-type="ice"><svg><use href="#ice-icon"/></svg>Лёд</button>
+        </div>
+        <p id="fixed" hidden></p>
+        <div id="fields">
+          <div id="distance" aria-live="polite"></div>
+        </div>
+      </div>
+      <button id="add" class="primary" title="Добавить после выбранной платформы"><svg><use href="#plus-icon"/></svg>Добавить<span class="desktop">платформу</span></button>
+    </section>
+  </main>
+
+  <dialog id="properties" aria-labelledby="properties-title">
+    <form id="options">
+      <div class="row"><h2 id="properties-title">Моя трасса</h2><button type="button" data-close class="square" aria-label="Закрыть"><svg><use href="#close-icon"/></svg></button></div>
+      <label for="name">Название</label>
+      <input id="name" type="text" maxlength="36" placeholder="Название трассы" required>
+      <span id="theme-label">Оформление</span>
+      <div id="themes" class="options" role="group" aria-labelledby="theme-label">
+        <button type="button" data-theme="0"><i></i>Острова</button>
+        <button type="button" data-theme="1"><i></i>Ледники</button>
+        <button type="button" data-theme="2"><i></i>Каньон</button>
+      </div>
+      <p id="problem" role="alert" hidden></p>
+      <div class="row"><button type="button" id="new">Новая трасса</button><button id="apply" class="primary">Готово</button></div>
+    </form>
+  </dialog>
+  <dialog id="reset" aria-labelledby="reset-title">
+    <h2 id="reset-title">Начать заново?</h2>
+    <p>Новая трасса заменит черновик на этом устройстве. Ссылки на опубликованные версии останутся рабочими.</p>
+    <div class="row"><button data-close autofocus>Отмена</button><button id="confirm" class="primary">Начать</button></div>
+  </dialog>
+  <dialog id="published" aria-labelledby="published-title">
+    <div class="row"><h2 id="published-title">Трасса готова</h2><button data-close class="square" aria-label="Закрыть"><svg><use href="#close-icon"/></svg></button></div>
+    <p id="publish-tip"></p>
+    <input id="link" type="text" aria-label="Ссылка на трассу" readonly>
+    <div class="row">
+      <button id="copy"><svg><use href="#copy-icon"/></svg>Скопировать</button>
+      <button id="share" class="square" aria-label="Поделиться" title="Поделиться"><svg><use href="#share-icon"/></svg></button>
+    </div>
+    <span id="copy-status" role="status"></span>
+    <a id="play" class="primary"><svg><use href="#play-icon"/></svg>Играть</a>
+  </dialog>
+  <template id="stepper">
+    <div class="field">
+      <label></label>
+      <div>
+        <button class="square"><svg><use href="#minus-icon"/></svg></button>
+        <input type="number" step="0.5">
+        <button class="square"><svg><use href="#plus-icon"/></svg></button>
+      </div>
+    </div>
+  </template>
+</body>
+</html>

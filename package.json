@@ -1,0 +1,35 @@
+{
+  "name": "kubo-skyrun",
+  "version": "1.0.0-beta.4",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "build": "node scripts/static.mjs",
+    "build:web": "node scripts/static.mjs --server",
+    "production": "npm run build:web && node --env-file-if-exists=.env server.mjs --built",
+    "bench": "node scripts/bench.mjs",
+    "test:static": "npm run build && node scripts/static-check.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm test && npm run smoke",
+    "race": "node scripts/race.mjs",
+    "test:audio": "node qa/sfx-check.mjs",
+    "test:jump": "node scripts/jump-check.mjs",
+    "test:editor": "node scripts/editor-check.mjs",
+    "portraits": "node scripts/portraits.mjs",
+    "media": "node scripts/media.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "6.0.0",
+    "three": "0.188.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2"
+  }
+}

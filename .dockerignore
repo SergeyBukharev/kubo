@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!server.mjs
+!server/
+!server/*.mjs
+!public/
+!public/**
+!scripts/
+!scripts/static.mjs
+**/.env*
+**/*.sqlite*

@@ -1,0 +1,34 @@
+import {build} from 'esbuild'
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync,unlinkSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+
+const solo=!process.argv.includes('--server')
+const out=solo?'dist':'build'
+mkdirSync(out+'/vendor/fonts',{recursive:true})
+for(const old of readdirSync(out))if(/^chunk-[A-Z0-9]+\.js(\.gz)?$/.test(old))unlinkSync(out+'/'+old)
+const result=await build({
+  entryPoints:['public/game.js','public/editor.js'],outdir:out,bundle:true,
+  splitting:true,format:'esm',target:'es2022',minify:true,metafile:true,
+  define:{'globalThis.KUBO_STANDALONE':String(solo)}
+})
+for(const subset of ['latin','cyrillic']){
+  const file='nunito-'+subset+'-wght-normal.woff2'
+  copyFileSync('node_modules/@fontsource-variable/nunito/files/'+file,out+'/vendor/fonts/'+file)
+}
+for(const file of readdirSync('public')){
+  const source='public/'+file
+  if(/\.(png|svg|mp3)$/.test(file))copyFileSync(source,out+'/'+file)
+  if(!/\.(html|css)$/.test(file))continue
+  const bundle=file==='index.html'?'game':'editor'
+  const preload=result.metafile.outputs[out+'/'+bundle+'.js'].imports
+    .map(({path})=>'<link rel="modulepreload" href="./'+path.slice(out.length+1)+'">').join('')
+  const code=readFileSync(source,'utf8')
+    .replace(/<script type="importmap">[^]*?<\/script>/,preload)
+    .replace(/((?:src|href)="|url\()\/(?!\/)/g,'$1./')
+  writeFileSync(out+'/'+file,code)
+}
+if(solo)writeFileSync('dist/.nojekyll','')
+else for(const file of readdirSync(out)){
+  if(/\.(js|css|html|svg)$/.test(file))writeFileSync(out+'/'+file+'.gz',gzipSync(readFileSync(out+'/'+file)))
+}
+console.log('KUBO → '+out+'/ · '+(solo?'Pages / APK':'Node + WebSocket'))

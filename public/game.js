@@ -1,0 +1,472 @@
+import {levels} from './levels.js'
+import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer} from './physics.js'
+import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
+import {decodeMap} from './portable.js'
+import {setAudioActive,setMusic,selectMusic,setSound,sound} from './sfx.js'
+import {createScene} from './scene.js'
+import {previewMinutes} from './daylight.js'
+import {runnerColors} from './runner.js'
+import {controls} from './inputs.js'
+
+const $=id=>document.getElementById(id)
+const query=new URLSearchParams(location.search)
+const levelId=query.get('level')||launch?.[1]||'1'
+const testing=query.has('test')
+const preview=testing?previewMinutes(query):null
+const editorURL='./editor.html'+(preview===null?'':'?preview='+preview)
+const mapToken=standalone&&levelId==='map'?new URLSearchParams(location.hash.slice(1)).get('map'):null
+const mapHash=mapToken?'#map='+mapToken:''
+const recordKey='best.'+(mapToken||levelId)
+const newRoom=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()
+let room=testing?newRoom():query.get('room')?.toUpperCase()||launch?.[2]||'OPEN'
+const automatic=room==='OPEN'
+const builtIn=/^[1-3]$/.test(levelId)
+const panel=$('panel')
+let level,scene,inputs,self,me,ws,connected=false,failed=false,screen='',toastTimer,ranking=[]
+let frame=0,expect=0,sequence=0,lastSent=0,previous={},pending=[],residue=0,auth,waitFor=0
+let lastDraw=0
+const offset={x:0,y:0,z:0}
+const localGet=k=>{try{return localStorage.getItem('kubo.'+k)}catch{return null}}
+const localSet=(k,v)=>{try{localStorage.setItem('kubo.'+k,v)}catch{}}
+const choices=[...document.querySelectorAll('[data-skin]')]
+const user=telegram?.initDataUnsafe?.user
+let skin=localGet('skin')||'cat'
+if(!choices.some(option=>option.dataset.skin===skin))skin='cat'
+let photo=''
+try{
+  const url=new URL(user?.photo_url)
+  if(url.protocol==='https:'&&/(^|\.)(t\.me|telegram\.org)$/.test(url.hostname))photo=url.href
+}catch{}
+function displaySkin(){
+  for(const img of [$('avatar'),$('portrait')]){
+    img.onerror=()=>{
+      if(!photo)return
+      photo=''
+      displaySkin()
+    }
+    img.src=photo||(standalone?'./':'/')+skin+'.png'
+  }
+  for(const option of choices)option.setAttribute('aria-pressed',option.dataset.skin===skin)
+}
+displaySkin()
+const two=n=>String(n).padStart(2,'0')
+const digits=t=>two(Math.floor(t/60))+':'+two(Math.floor(t)%60)
+const fraction=t=>'.'+two(Math.floor(t*100)%100)
+const format=t=>digits(t)+fraction(t)
+const disabled=()=>!connected||panel.open||!!me?.finished
+function toast(text){
+  clearTimeout(toastTimer)
+  $('message').textContent=text
+  $('message').classList.add('on')
+  scene?.shockwave($('message'))
+  toastTimer=setTimeout(()=>$('message').classList.remove('on'),1550)
+}
+function close(){
+  if(failed)return
+  if(panel.open&&connected)send({type:'pause',paused:false})
+  panel.close()
+  document.activeElement?.blur()
+  screen=''
+}
+function show(id,title){
+  screen=id
+  inputs?.clear()
+  if(connected&&!panel.open&&!auth?.finished&&id!=='results'){
+    stopInput()
+    send({type:'pause',paused:true})
+  }
+  $('title').textContent=title
+  for(const s of panel.querySelectorAll('section'))s.hidden=s.id!==id
+  panel.querySelector('.close').hidden=failed
+  if(!panel.open)panel.showModal()
+  if(id==='friends')friends()
+  panel.scrollTop=0
+  scene?.shockwave(panel)
+}
+function fail(reason){
+  failed=true
+  connected=false
+  ws?.close()
+  $('status').hidden=true
+  $('reason').textContent=reason
+  show('error','Не удалось начать')
+}
+function menu(){if(!failed)me?.finished?show('results','Финиш!'):show('options','Пауза')}
+function back(){
+  if(failed){telegram?.close();return !standalone}
+  if(panel.open)close()
+  else if(testing)location.href=editorURL
+  else if(standalone)return false
+  else menu()
+}
+setupTelegram(back)
+panel.oncancel=e=>{e.preventDefault();close()}
+panel.querySelector('.close').onclick=close
+panel.onclick=e=>{
+  const r=panel.getBoundingClientRect()
+  if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))close()
+}
+$('reload').onclick=()=>location.reload()
+$('continue').onclick=close
+$('menu').onclick=menu
+$('profile').onclick=$('changeSkin').onclick=()=>{
+  const best=Number(localGet(recordKey))
+  $('nickname').textContent=user?.first_name||ranking.find(p=>p.id===self)?.name||'Игрок'
+  $('personal').textContent=best?'Рекорд трассы · '+format(best):'Выберите скин для забега'
+  show('skins','Персонаж')
+}
+for(const option of choices)option.onclick=()=>{
+  skin=option.dataset.skin
+  localSet('skin',skin)
+  displaySkin()
+  if(connected)send({type:'skin',skin})
+  haptic()
+  sound('click')
+}
+$('wear').onclick=close
+$('party').onclick=$('scores').onclick=()=>show('friends','Игроки')
+$('recenter').onclick=()=>{scene?.reset(me?.yaw);$('recenter').blur()}
+$('remix').href='./editor.html?level='+encodeURIComponent(levelId)+mapHash
+if(testing){
+  $('editor').href=$('tool').href=editorURL
+  $('editor').querySelector('span').textContent='В редактор'
+  $('tool').textContent='Вернуться в редактор'
+}
+function audioToggle(button,key,apply){
+  let enabled=localGet(key)!=='off'
+  function update(){
+    apply(enabled)
+    button.querySelector('b').textContent=enabled?'Вкл':'Выкл'
+    button.setAttribute('aria-pressed',enabled)
+  }
+  update()
+  button.onclick=()=>{
+    enabled=!enabled
+    localSet(key,enabled?'on':'off')
+    update()
+    sound('click')
+  }
+}
+audioToggle($('audio'),'sound',setSound)
+audioToggle($('music'),'music',setMusic)
+let inverted
+audioToggle($('invert'),'invert',value=>{inverted=value})
+const tgFull=telegram?.isVersionAtLeast?.('8.0')
+function fullscreenText(){
+  $('fullscreen').hidden=!tgFull&&!document.fullscreenEnabled
+  $('fullscreen').textContent=(tgFull?telegram.isFullscreen:document.fullscreenElement)?'Свернуть экран':'На весь экран'
+}
+fullscreenText()
+document.addEventListener('fullscreenchange',fullscreenText)
+if(tgFull)telegram.onEvent('fullscreenChanged',fullscreenText)
+$('fullscreen').onclick=async()=>{
+  try{
+    close()
+    if(tgFull)telegram.isFullscreen?telegram.exitFullscreen():telegram.requestFullscreen()
+    else if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  }catch{toast('Полный экран недоступен')}
+}
+function courseMenu(){
+  $('list').replaceChildren()
+  levels.forEach((v,i)=>{
+    const a=document.createElement('a')
+    const best=localGet('best.'+(i+1))
+    a.href='./?level='+(i+1)
+    a.innerHTML='<b>'+(i+1)+'</b><span>'+v.name+'<small>'+['Легко','Средне','Сложно'][i]+' · '+v.platforms.length+' платформ'+(best?' · '+format(Number(best)):'')+'</small></span>'
+    if(+levelId===i+1)a.setAttribute('aria-current','page')
+    $('list').append(a)
+  })
+  show('courses','Выбери трассу')
+}
+$('course').onclick=$('choose').onclick=courseMenu
+
+function friends(){
+  if(standalone){
+    $('url').value=levelLink(levelId)+mapHash
+    $('shareNote').textContent='Одиночный режим. По ссылке откроется эта же трасса.'
+    return
+  }
+  $('code').textContent=connected?room:'…'
+  $('url').value=connected?levelLink(levelId,room):''
+  $('shareNote').textContent=location.hostname==='127.0.0.1'||location.hostname==='localhost'?'Для игры с других устройств нужен сетевой адрес сервера.':'По этой ссылке друзья попадут в ваш забег.'
+  updateRoster()
+}
+function updateRoster(){
+  $('capacity').textContent=ranking.length
+  $('online').textContent='На сервере · '+$('count').textContent
+  const ids=ranking.map(p=>p.id+p.skin).join(',')
+  if($('roster').dataset.ids!==ids){
+    $('roster').dataset.ids=ids
+    $('roster').replaceChildren(...ranking.map(p=>{
+      const div=document.createElement('div')
+      div.style.setProperty('--player',runnerColors[p.color])
+      const icon=document.createElement('img')
+      icon.src='/'+(p.skin||'cat')+'.png'
+      icon.alt=''
+      div.append(icon,p.name+(p.id===self?' · Вы':''),document.createElement('b'))
+      return div
+    }))
+  }
+  for(let i=0;i<ranking.length;i++){
+    const {state}=ranking[i]
+    $('roster').children[i].lastChild.textContent=state.finished?'✓ '+format(state.elapsed):state.paused?'Пауза':state.started?digits(state.elapsed)+' · '+state.coins.length+' ◯':'На старте'
+  }
+}
+$('url').onclick=e=>e.target.select()
+async function copy(){
+  $('url').select()
+  try{await navigator.clipboard.writeText($('url').value);$('shareNote').textContent='Ссылка скопирована'}
+  catch{$('shareNote').textContent='Скопируйте выделенную ссылку'}
+}
+$('copy').onclick=copy
+$('invite').onclick=async()=>{
+  if(!connected)return
+  if(!telegram&&!navigator.share)return copy()
+  await shareLink(levelLink(levelId,room)+mapHash,'Забег в KUBO Sky Run · '+level.name)
+}
+$('private').onclick=()=>{location.href='/?level='+levelId+'&room='+newRoom()}
+function finish(p){
+  sound('finish')
+  haptic('heavy')
+  scene.burst(p,true)
+  const best=Number(localGet(recordKey))||Infinity
+  if(p.elapsed<best)localSet(recordKey,p.elapsed)
+  $('score').textContent=format(p.elapsed)
+  $('detail').textContent=(p.elapsed<best?'Личный рекорд!':'Рекорд '+format(best))+' · Кольца '+p.coins.length+'/'+level.platforms.filter(hasCoin).length+' · Падения '+p.falls
+  const advance=builtIn&&Number(levelId)<levels.length
+  $('next').textContent=testing?'В конструктор':advance?'Следующая трасса':'Выбрать трассу'
+  $('next').onclick=()=>{
+    if(testing)location.href=editorURL
+    else if(advance)location.href='./?level='+(Number(levelId)+1)+(standalone?'':'&room='+room)
+    else courseMenu()
+  }
+  show('results','Финиш!')
+}
+// In a solo build the same fixed-step simulation owns the state. Publish a
+// snapshot only when something changes that the HUD needs to know about.
+function localSnapshot(){
+  snapshot({players:[{id:self,name:user?.first_name||'Игрок',color:0,skin,state:me,ack:0}]})
+}
+function send(obj){
+  if(standalone){
+    if(obj.type==='pause')me.paused=obj.paused
+    if(obj.type==='skin')localSnapshot()
+    return
+  }
+  if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(obj))
+}
+function reset(type){
+  if(!connected)return
+  close()
+  inputs.clear()
+  expect=residue=0
+  scene.reset()
+  if(type==='respawn')toast(me.checkpoint?'Возврат к флагу':'Возврат на старт')
+  if(standalone){
+    if(type==='reset')resetPlayer(me,level)
+    else respawn(me,level)
+    auth=null
+    localSnapshot()
+    return
+  }
+  send({type})
+  pending=[]
+  // Wait for the first snapshot acknowledging a command after the reset.
+  waitFor=++sequence
+  send({type:'input',x:0,z:0,jump:false,seq:sequence})
+  previous={}
+}
+$('refresh').onclick=$('restart').onclick=$('again').onclick=()=>reset('reset')
+$('backToFlag').onclick=()=>reset('respawn')
+
+function snapshot(data){
+  const my=data.players.find(p=>p.id===self)
+  if(!my||my.ack<waitFor)return
+  const restart=waitFor>0||!auth
+  waitFor=0
+  ranking=data.players
+  scene.update(ranking)
+  const total=String(data.online??ranking.length)
+  if(!standalone&&$('count').textContent!==total){
+    $('count').textContent=total
+    $('party').setAttribute('aria-label','Игроки на сервере · '+total)
+  }
+  if(!standalone&&screen==='friends')updateRoster()
+  const p=my.state
+  const fell=auth&&auth.falls<p.falls
+  if(auth&&!restart){
+    if(p.coins.length>auth.coins.length){scene.burst(p);sound('coin')}
+    if(p.checkpoint>auth.checkpoint){toast('Контрольная точка!');sound('check');haptic('medium')}
+    if(fell){scene.reset();toast(p.checkpoint?'Возврат к флагу':'Возврат на старт');sound('fall')}
+    if(p.finished&&!auth.finished)finish(p)
+  }
+  auth=p
+  $('rings').textContent=p.coins.length
+  // The server sends poses at 20 Hz. Start from its last confirmed pose,
+  // replay unacknowledged actions, then ease out only small visual errors.
+  const next={...p,coins:p.coins.slice()}
+  pending=pending.filter(entry=>entry.seq>my.ack)
+  const now=performance.now()
+  for(let i=0;i<pending.length;i++){
+    const {input,at}=pending[i]
+    const length=Math.min(6,Math.round(((pending[i+1]?.at??now)-at)/(TICK*1000)))
+    for(let j=0;j<length;j++)stepPlayer(next,{...input,jump:j===0&&input.jump},level,TICK)
+  }
+  const smooth=!restart&&!fell&&me&&Math.hypot(me.x-next.x,me.y-next.y,me.z-next.z)<1.4
+  for(const k of ['x','y','z'])offset[k]=smooth?Math.max(-.7,Math.min(.7,offset[k]+me[k]-next[k])):0
+  me=next
+}
+function connect(){
+  const url=new URL('/ws',location.href)
+  url.protocol=location.protocol==='https:'?'wss:':'ws:'
+  ws=new WebSocket(url)
+  ws.onopen=()=>send({type:'join',level:levelId,room:automatic?'OPEN':room,preferredRoom:automatic?room:undefined,initData,skin})
+  ws.onmessage=e=>{
+    const data=JSON.parse(e.data)
+    if(data.type==='error')return fail(data.error)
+    if(data.type==='welcome'){
+      self=data.id
+      room=data.room
+      auth=null
+      previous={}
+      waitFor=sequence=0
+      pending=[]
+      connected=true
+      $('status').hidden=true
+      if(screen==='results')close()
+      if(panel.open)send({type:'pause',paused:true})
+      if(data.players.find(p=>p.id===self)?.skin!==skin)send({type:'skin',skin})
+      snapshot(data)
+      if(screen==='friends')friends()
+    }else if(data.type==='state')snapshot(data)
+  }
+  ws.onclose=()=>{
+    if(failed)return
+    connected=false
+    inputs.clear()
+    $('status').textContent='Восстанавливаем соединение…'
+    $('status').hidden=false
+    setTimeout(connect,1600)
+  }
+}
+function render(now){
+  const dt=frame?Math.min(.1,(now-frame)/1000):0
+  frame=now
+  if(connected&&me){
+    const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused)
+    const changed=previous.x!==input.x||previous.z!==input.z
+    if(!standalone&&!waitFor&&!panel.open&&(input.jump||now-lastSent>49||changed&&now-lastSent>=12)){
+      lastSent=now
+      const seq=++sequence
+      send({type:'input',...input,seq})
+      // Jump is an edge, even when two presses arrive between animation frames.
+      if(input.jump)send({type:'input',x:input.x,z:input.z,jump:false,seq:++sequence})
+      pending.push({input,at:now,seq})
+      if(pending.length>20)pending.shift()
+      previous=input
+    }
+    residue+=dt
+    if(input.jump)expect=1
+    while(residue>=TICK&&!waitFor&&!panel.open){
+      const grounded=me.grounded
+      const vy=me.vy
+      const used=me.airJumpUsed
+      stepPlayer(me,{x:input.x,z:input.z,jump:!!expect},level,TICK)
+      if(me.airJumpUsed&&!used){scene.boost(me);sound('jump')}
+      else if(me.vy>13&&vy<=0)sound('spring')
+      else if(me.vy>9&&vy<=0)sound('jump')
+      else if(!grounded&&me.grounded&&vy < -4)sound('land')
+      residue-=TICK
+      expect=0
+    }
+    if(waitFor||panel.open){residue=expect=0}
+    if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished))localSnapshot()
+    const jumps=me.grounded||me.grace>0?'2':me.airJumpUsed?'0':'1'
+    if($('leap').dataset.left!==jumps)$('leap').dataset.left=jumps
+    const t=auth.finished?auth.elapsed:me.elapsed
+    const clock=$('time')
+    if(clock.firstChild.nodeValue!==digits(t))clock.firstChild.nodeValue=digits(t)
+    if(clock.lastChild.textContent!==fraction(t))clock.lastChild.textContent=fraction(t)
+    const pose={...me,coins:auth.coins}
+    const damping=Math.exp(-dt*15)
+    for(const k of ['x','y','z']){
+      offset[k]*=damping
+      pose[k]+=offset[k]
+    }
+    // Keep input and prediction at full speed while saving GPU work behind a menu.
+    const idle=ranking.length===1&&!pose.started&&!input.jump
+    const delay=scene.waving?0:panel.open?100:idle?31:0
+    if(!document.hidden&&(!lastDraw||now-lastDraw>=delay)){
+      scene.draw(lastDraw?Math.min(.12,(now-lastDraw)/1000):dt,now/1000,self,pose)
+      lastDraw=now
+    }
+  }
+  if(!failed)requestAnimationFrame(render)
+}
+function stopInput(){
+  if(standalone||!connected||waitFor)return
+  // A hidden tab may never get its next animation frame.
+  const seq=++sequence
+  previous={x:0,z:0,jump:false}
+  pending=[]
+  expect=0
+  send({type:'input',...previous,seq})
+}
+async function boot(){
+  if(!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
+  if(builtIn)level=levels[Number(levelId)-1]
+  else if(standalone){
+    try{level=decodeMap(mapToken)}catch{return fail('Ссылка на трассу повреждена.')}
+  }
+  else {
+    const response=await fetch('/api/levels/'+levelId)
+    const result=await response.json()
+    if(!response.ok)return fail(result.error)
+    level=result.level
+  }
+  selectMusic(level.theme)
+  $('number').textContent=testing?'Проверка':builtIn?'Уровень '+levelId:'Своя трасса'
+  if(preview!==null)$('number').textContent='Тест · '+two(Math.floor(preview/60))+':'+two(preview%60)
+  $('name').textContent=level.name
+  $('course').title=level.name
+  $('total').textContent='/'+level.platforms.filter(hasCoin).length
+  $('course').querySelector('img').style.filter=['none','hue-rotate(110deg)','hue-rotate(-65deg)'][level.theme]
+  try{scene=createScene($('view'),level,preview===null?null:preview/60)}
+  catch(e){console.error(e);return fail('Для игры нужен WebGL 2. Проверьте аппаратное ускорение и обновите браузер.')}
+  $('view').addEventListener('webglcontextlost',()=>fail('Графический контекст потерян. Перезапустите трассу.'))
+  inputs=controls({orbit:scene.orbit,invert:()=>inverted,resetCamera:()=>scene.reset(me?.yaw),respawn:()=>reset('respawn'),menu,disabled})
+  addEventListener('blur',stopInput)
+  let tgActive=!tgFull||telegram.isActive!==false
+  function visibility(){
+    const active=tgActive&&!document.hidden
+    setAudioActive(active)
+    if(!active){inputs.clear();stopInput()}
+  }
+  document.addEventListener('visibilitychange',visibility)
+  if(tgFull){
+    telegram.onEvent('deactivated',()=>{tgActive=false;visibility()})
+    telegram.onEvent('activated',()=>{tgActive=true;visibility()})
+  }
+  visibility()
+  if(standalone){
+    self=1
+    me=createPlayer(level)
+    connected=true
+    localSnapshot()
+    $('status').hidden=true
+    $('party').title='Поделиться трассой'
+    $('party').setAttribute('aria-label',$('party').title)
+    $('party').innerHTML='<svg><use href="#share"/></svg>'
+    $('options').querySelector('p').textContent='Одиночный забег приостановлен.'
+    $('private').hidden=$('friends').querySelector('p').hidden=true
+    $('scores').textContent=$('invite').textContent='Поделиться трассой'
+    $('copy').parentElement.style.gridTemplateColumns='1fr'
+    $('party').onclick=$('scores').onclick=()=>show('friends','Ссылка на трассу')
+  }else{
+    $('status').textContent='Подключаемся к забегу…'
+    connect()
+  }
+  requestAnimationFrame(render)
+}
+boot().catch(e=>{console.error(e);fail('Не удалось загрузить игру. Проверьте соединение.')})

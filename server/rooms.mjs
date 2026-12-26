@@ -1,0 +1,202 @@
+import { randomBytes } from 'node:crypto';
+import { WebSocket, WebSocketServer } from 'ws';
+import { TICK, createPlayer, resetPlayer, respawn, stepPlayer } from '../public/physics.js';
+
+const CAPACITY = 8;
+const SKINS = new Set(['cat', 'human', 'rabbit']);
+const idle = seq => ({ x: 0, z: 0, jump: false, held: false, presses: 0, seq });
+
+function canUpgrade(req) {
+  if (req.url !== '/ws') return false;
+  const { origin, host } = req.headers;
+  return !origin || origin === 'http://' + host || origin === 'https://' + host;
+}
+
+function reject(ws, error) {
+  ws.send(JSON.stringify({ type: 'error', error }));
+  ws.close(1008);
+}
+
+function snapshot(room, online) {
+  const players = Array.from(room.members.values(), member => member.player);
+  return { serverTime: Date.now(), room: room.code, online, players };
+}
+
+function addPlayer(ws, room, skin, online) {
+  const taken = new Set(Array.from(room.members.values(), m => m.player.color));
+  let color = 0;
+  while (taken.has(color)) color++;
+  const player = {
+    id: randomBytes(8).toString('hex'), name: 'Игрок ' + (color + 1), color, skin,
+    state: createPlayer(room.level), ack: 0,
+  };
+  const member = { player, input: idle(0), lastInput: 0 };
+  room.members.set(ws, member);
+  ws.send(JSON.stringify({
+    type: 'welcome', id: player.id, level: room.levelId, ...snapshot(room, online),
+  }));
+  return member;
+}
+
+function control(ws, member, level, data) {
+  const { player, input } = member;
+  if (data.type === 'skin') {
+    if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
+    player.skin = data.skin;
+    return;
+  }
+  if (data.type === 'pause') {
+    if (typeof data.paused !== 'boolean') return reject(ws, 'Некорректная команда паузы.');
+    if (player.state.paused !== data.paused) {
+      member.input = idle(input.seq);
+      player.state.paused = data.paused;
+    }
+    return;
+  }
+  if (data.type === 'reset' || data.type === 'respawn') {
+    member.input = idle(input.seq);
+    if (data.type === 'reset') resetPlayer(player.state, level);
+    else respawn(player.state, level);
+    return;
+  }
+  const { x, z, jump = false, seq = input.seq } = data;
+  if (data.type !== 'input' || !Number.isFinite(x) || !Number.isFinite(z) ||
+      typeof jump !== 'boolean' || !Number.isSafeInteger(seq) || seq < 0) {
+    return reject(ws, 'Некорректная команда.');
+  }
+  input.seq = seq;
+  if (player.state.paused || player.state.finished) return;
+  input.x = Math.max(-1, Math.min(1, x));
+  input.z = Math.max(-1, Math.min(1, z));
+  // Preserve both presses if a double tap arrives between physics steps.
+  if (jump && !input.held) input.presses = Math.min(2, input.presses + 1);
+  input.held = jump;
+  member.lastInput = performance.now();
+}
+
+export function attachRooms(http, getLevel, verify) {
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
+  const rooms = new Map();
+  let online = 0;
+
+  function findRoom(levelId, code, level, preferredRoom) {
+    const automatic = code === 'OPEN';
+    if (automatic) {
+      if (typeof preferredRoom === 'string' && /^[A-Z0-9]{4,10}$/.test(preferredRoom)) {
+        const previous = rooms.get(levelId + ':' + preferredRoom);
+        if (previous?.automatic && previous.members.size < CAPACITY) return previous;
+      }
+      for (const room of rooms.values()) {
+        if (room.automatic && room.levelId === levelId && room.members.size < CAPACITY) return room;
+      }
+      // The matchmaking alias is never an invitation code, including for the first room.
+      do { code = randomBytes(4).toString('hex').toUpperCase(); }
+      while (rooms.has(levelId + ':' + code));
+    }
+    const key = levelId + ':' + code;
+    if (!rooms.has(key)) {
+      rooms.set(key, { key, code, levelId, level, automatic, members: new Map() });
+    }
+    return rooms.get(key);
+  }
+
+  function connect(ws) {
+    let room, member;
+    let count = 0, rateStart = performance.now();
+    const deadline = setTimeout(() => ws.terminate(), 8000);
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => ws.terminate());
+    ws.on('close', () => {
+      clearTimeout(deadline);
+      if (room?.members.delete(ws)) {
+        online--;
+        if (!room.members.size) rooms.delete(room.key);
+      }
+    });
+    ws.on('message', (bytes, binary) => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const now = performance.now();
+      if (now - rateStart >= 1000) {
+        rateStart = now;
+        count = 0;
+      }
+      if (++count > 150) return reject(ws, 'Слишком много команд.');
+      let packet;
+      try { if (!binary) packet = JSON.parse(bytes.toString()); }
+      catch { return reject(ws, 'Некорректный JSON.'); }
+      if (!packet || typeof packet !== 'object') return reject(ws, 'Неизвестное сообщение.');
+      if (member) return control(ws, member, room.level, packet);
+      const { type, room: code = 'OPEN', level: id, initData, skin = 'cat' } = packet;
+      if (type !== 'join' || typeof code !== 'string' || !/^[A-Z0-9]{4,10}$/.test(code)) {
+        return reject(ws, 'Проверьте код комнаты.');
+      }
+      if (!verify(initData)) return reject(ws, 'Откройте игру заново в Telegram.');
+      if (!SKINS.has(skin)) return reject(ws, 'Неизвестный персонаж.');
+      let level;
+      try { level = getLevel(id); }
+      catch { return reject(ws, 'Не удалось загрузить карту.'); }
+      if (!level) return reject(ws, 'Карта не найдена.');
+      room = findRoom(id, code, level, packet.preferredRoom);
+      if (room.members.size >= CAPACITY) return reject(ws, 'В комнате уже 8 игроков.');
+      clearTimeout(deadline);
+      online++;
+      member = addPlayer(ws, room, skin, online);
+    });
+  }
+
+  http.on('upgrade', (req, socket, head) => {
+    if (!canUpgrade(req) || sockets.clients.size >= 256) return socket.destroy();
+    sockets.handleUpgrade(req, socket, head, connect);
+  });
+
+  const heartbeat = setInterval(() => {
+    for (const ws of sockets.clients) {
+      if (!ws.alive) ws.terminate();
+      else {
+        ws.alive = false;
+        ws.ping();
+      }
+    }
+  }, 15000);
+
+  let previous = performance.now(), pending = 0, frame = 0;
+  const clock = setInterval(() => {
+    const now = performance.now();
+    // Limit catch-up work after a stall and send only the newest snapshot.
+    pending += Math.min(0.2, (now - previous) / 1000);
+    previous = now;
+    let broadcast = false;
+    while (pending >= TICK) {
+      pending -= TICK;
+      for (const room of rooms.values()) {
+        for (const member of room.members.values()) {
+          const { player, input } = member;
+          if (now - member.lastInput > 1000) input.x = input.z = 0;
+          // A release tick separates two queued impulses for the shared physics.
+          input.jump = input.presses > 0 && !player.state.jumpHeld;
+          if (input.jump) input.presses--;
+          stepPlayer(player.state, input, room.level, TICK);
+          if (!input.presses) player.ack = input.seq;
+        }
+      }
+      if (++frame % 3 === 0) broadcast = true;
+    }
+    if (!broadcast) return;
+    for (const room of rooms.values()) {
+      const bytes = JSON.stringify({ type: 'state', ...snapshot(room, online) });
+      for (const ws of room.members.keys()) {
+        if (ws.readyState !== WebSocket.OPEN) continue;
+        if (ws.bufferedAmount > 131072) ws.terminate();
+        else ws.send(bytes);
+      }
+    }
+  }, 1000 * TICK);
+
+  return () => {
+    clearInterval(clock);
+    clearInterval(heartbeat);
+    for (const ws of sockets.clients) ws.terminate();
+    sockets.close();
+  };
+}
