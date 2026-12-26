@@ -1,0 +1,13 @@
+@font-face{font-family:Nunito;src:url(./vendor/fonts/nunito-cyrillic-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap;unicode-range:U+0400-052F,U+2116}
+@font-face{font-family:Nunito;src:url(./vendor/fonts/nunito-latin-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{
+  --safe-top:max(env(safe-area-inset-top,0px),var(--tg-top,0px));
+  --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-bottom,0px));
+  --safe-left:max(env(safe-area-inset-left,0px),var(--tg-left,0px));
+  --safe-right:max(env(safe-area-inset-right,0px),var(--tg-right,0px));
+  font-family:Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;-webkit-text-size-adjust:100%
+}
+button,input,a,select{font:inherit}
+button,a{touch-action:manipulation}
+*{box-sizing:border-box}
