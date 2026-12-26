@@ -27,6 +27,14 @@ try{
     else await page.waitForSelector('#status',{state:'hidden'})
     await page.evaluate(()=>document.fonts.ready)
     await page.waitForTimeout(400)
+    if(name==='spider'){
+      const button=await page.locator('#web').boundingBox()
+      const cdp=await page.context().newCDPSession(page)
+      const point={x:button.x+button.width/2,y:button.y+button.height/2,id:1}
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...point,x:point.x+68,y:point.y-43}]})
+      await page.waitForSelector('#reticle[data-state=ready]:visible')
+    }
     await page.screenshot({path:'media/'+name+'.png'})
     if(name==='editor'){
       await page.click('#third-person')

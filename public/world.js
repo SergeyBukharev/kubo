@@ -137,9 +137,11 @@ function land(b,x,y,z,w,d,p,theme,r,depth=1){
     const h=(.5+r()*.93)*depth
     b.ball(i%2?p.dark:p.rock,x+w*.25*Math.sin(u),y-.45-depth*.65-h*.55,z+d*.25*Math.cos(u),w*.22,h,d*.22,.1,u)
   }
+  const terrainFaces=b.positions.length/9
   for(let i=0;i<4;i++){
     b.ball(i%2?p.rock:p.dark,x+(r()-.5)*w*.75,y-(1.8+r()*1.4)*depth,z+(r()-.5)*d*.73,.1+r()*.20,.14+r()*.20,.17,.3,i)
   }
+  return terrainFaces
 }
 function mill(scene,b,x,y,z,p,scale,animations){
   const s=scale
@@ -337,17 +339,18 @@ export function platformMesh(v,theme=0,r=random(7)){
   const {x,y,z,w,d,type}=v
   const ice=type==='ice',home=type==='start',check=type==='check',spring=type==='spring'
   const palette=ice?{...p,grass:0x6ee8ff,lip:0x2789ee,soil:0xb8faff}:check?{...p,grass:0x4ddda9,lip:0x00b4b0}:p
-  land(b,x,y,z,w,d,palette,theme,r,home?2.2:1)
+  const terrainFaces=land(b,x,y,z,w,d,palette,theme,r,home?2.2:1)
+  if(!ice&&!spring)decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
+  const padStart=b.positions.length/9
   if(ice){
     for(let k=-1;k<=1;k++)b.box(0xd3ffff,x+k*w*.22,y+.015,z,w*.06,.02,d*.49,0,.42)
-  }else if(!spring) decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
+  }
   if(home&&d>=6&&w>=6) for(const k of [-1,1])chevrons(b,x+k*w*.192,y,z-d*.33,.66,theme===1?0x4192dc:0xffffcd)
   if(check){
     const s=Math.min(w,d)*.34
     b.cyl(0xffffff,x,y+.016,z,s,s,.03,8)
     b.cyl(0x00bbb0,x,y+.04,z,s*.9,s*.9,.03,8)
     chevrons(b,x,y+.055,z,s*.57,0xe5fffc)
-    flag(b,x-w*.33,y,z-d*.22)
   }
   if(spring){
     const s=Math.min(w,d)*.44
@@ -356,8 +359,13 @@ export function platformMesh(v,theme=0,r=random(7)){
     b.cyl(0x512cb8,x,y+.18,z,s*.81,s*.81,.05,8)
     chevrons(b,x,y+.21,z,.67*s,0xffea59)
   }
+  const padEnd=b.positions.length/9
+  if(check)flag(b,x-w*.33,y,z-d*.22)
   if(type==='finish')gateway(b,x,y,z,w)
-  return islandMesh(b)
+  // Logical surfaces share a draw call with the flags, plants and loose debris.
+  const mesh=islandMesh(b)
+  mesh.userData.webFaces={terrainFaces,padStart,padEnd}
+  return mesh
 }
 
 // Soft lights on the approach to each jump, rendered as a single batch at night.
@@ -408,7 +416,7 @@ function nightLights(scene,level){
   }
 }
 
-export function buildWorld(scene,level,renderer,preview=null){
+export function buildWorld(scene,level,renderer,preview=null,meshes){
   const theme=level.theme,p=themes[theme],r=random(7),animations=[]
   const backdrop=landscape(scene,p,theme,level,animations)
   const lighting=createDaylight(scene,{renderer,...backdrop})
@@ -419,6 +427,7 @@ export function buildWorld(scene,level,renderer,preview=null){
   for(const [i,v] of level.platforms.entries()){
     const {x,y,z}=v
     const ground=platformMesh(v,theme,r)
+    if(meshes)meshes[i]=ground
     ground.castShadow=ground.receiveShadow=v.type!=='ghost'
     scene.add(ground)
     if(v.type==='ghost'){

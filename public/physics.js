@@ -25,7 +25,7 @@ export function createPlayer(level) {
   const {x, y, z} = level.platforms[0]
   return {x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
     coins:[],elapsed:0,started:false,finished:false,falls:0,buffer:0,grace:0,
-    jumpHeld:false,airJumpUsed:false,paused:false,webTarget:-1,webHeld:false,webGlide:false}
+    jumpHeld:false,airJumpUsed:false,paused:false,webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
 }
 
 export function resetPlayer(player, level) {
@@ -36,7 +36,8 @@ export function respawn(player, level) {
   const ground = player.checkpoint
   const {x,y,z} = level.platforms[ground]
   Object.assign(player,{x,y,z,vx:0,vy:0,vz:0,yaw:0,ground,grounded:true,grace:0,buffer:0,
-    finished:false,jumpHeld:false,airJumpUsed:false,paused:false,webTarget:-1,webHeld:false,webGlide:false})
+    finished:false,jumpHeld:false,airJumpUsed:false,paused:false})
+  clearWeb(player)
   player.falls++
 }
 
@@ -48,6 +49,52 @@ export const hasCoin = block => block.type==='normal' || block.type==='ice'
 
 export function webPoint({x,y,z}) {
   return {x,y:y+.15,z}
+}
+
+export function clearWeb(p) {
+  p.webTarget=-1
+  p.webPoint=null
+  p.webLast=undefined
+  p.webHeld=p.webGlide=false
+}
+
+function validPoint(point) {
+  return Number.isInteger(point?.i) && Number.isFinite(point.x) &&
+    Number.isFinite(point.y) && Number.isFinite(point.z)
+}
+
+// The client raycasts the visible island mesh. Keep the server independent of
+// Three.js by checking its physical bounds, crystal and range in world space.
+export function canAttach(p,level,point) {
+  if(!validPoint(point) || point.i===p.ground) return false
+  const b=level.platforms[point.i]
+  if(!b || !above(point.x,point.z,b,.01)) return false
+  if(Math.hypot(point.x-p.x,point.y-p.y,point.z-p.z)>WEB_RANGE) return false
+  const h=point.y-b.y
+  if(b.type==='ghost') {
+    if(h>=-.31 && h<=.01) return true
+    const radius=Math.min(.52,Math.min(b.w,b.d)*.16)
+    return Math.abs(point.x-b.x)+Math.abs(point.z-b.z)+Math.abs(h-.15)/1.45<=radius+.01
+  }
+  return h>=(b.type==='start' ? -6.81 : -3.36) && h<=(b.type==='spring' ? .26 : .1)
+}
+
+export function sameWebPoint(a,b) {
+  return a===b || (!!a && !!b && a.i===b.i && a.x===b.x && a.y===b.y && a.z===b.z)
+}
+
+function copyWebPoint(point) {
+  // Only a missing point means keyboard aim. A pointer miss is never auto-aimed.
+  if(point===undefined)return undefined
+  if(!validPoint(point))return null
+  const {i,x,y,z}=point
+  return {i,x,y,z}
+}
+
+function castWeb(p,level,aim) {
+  if(p.webLast!==undefined)return canAttach(p,level,p.webLast) ? p.webLast : null
+  const i=selectAnchor(p,level,aim)
+  return i<0 ? null : {i,...webPoint(level.platforms[i])}
 }
 
 // Score platforms inside the camera's forward cone. A small turn can pick a
@@ -72,7 +119,7 @@ export function selectAnchor(p,level,aim=p.yaw) {
 }
 
 function pullWeb(p,block,cast,dt) {
-  const dx=block.x-p.x, dz=block.z-p.z
+  const dx=p.webPoint.x-p.x, dz=p.webPoint.z-p.z
   const distance=Math.hypot(dx,dz)
   const rate=Math.min(7,WEB_SPEED/(distance||1))
   p.vx=dx*rate
@@ -81,8 +128,9 @@ function pullWeb(p,block,cast,dt) {
   if(cast) p.vy=Math.max(p.vy,8.8)
   // Keep a ballistic arc above the gap. Reel up from below a solid ledge,
   // but let a spider on a ghost hang by the thread under its top.
-  const clearance=block.type==='ghost' ? -WEB_DROP : p.y<block.y ? .5 : -.25
-  const height=block.y+clearance+Math.min(1.5,distance*.35)
+  const stop=block.type==='ghost' ? (p.webLast?.y??block.y)-WEB_DROP
+    : block.y+(p.y<block.y ? .5 : -.25)
+  const height=stop+Math.min(1.5,distance*.35)
   const vertical=Math.max(-WEB_SPEED,Math.min(JUMP,(height-p.y)*5))
   // The thread can lift the runner, but only gravity can pull them down.
   const change=(vertical-p.vy)*Math.min(1,dt*14)
@@ -99,11 +147,19 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   const press=input.jump && !p.jumpHeld
   const aim=Number.isFinite(input.aim) ? input.aim : p.yaw
   const web=skin==='spider' && input.web===true
-  const cast=web && !p.webHeld
+  const cast=web && (!p.webHeld || !sameWebPoint(input.point,p.webLast))
   const kick=skin==='spider' && p.webTarget>=0 && press
   p.webHeld=web
-  if (!web || kick) p.webTarget=-1
-  else if (cast) p.webTarget=selectAnchor(p,level,aim)
+  // Remember a shot even if a simultaneous jump takes priority over it.
+  if(cast)p.webLast=copyWebPoint(input.point)
+  if (!web || kick) {
+    p.webTarget=-1
+    p.webPoint=null
+    if(!web)p.webLast=undefined
+  } else if (cast) {
+    p.webPoint=castWeb(p,level,aim)
+    p.webTarget=p.webPoint?.i??-1
+  }
   if (skin!=='spider') p.webGlide=false
   if (!p.started && (length>.01 || input.jump || p.webTarget>=0)) p.started=true
   if (p.started) p.elapsed+=dt
@@ -160,6 +216,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   if (p.ground>=0) {
     const block=platforms[p.ground]
     p.webTarget=-1
+    p.webPoint=null
     p.webGlide=false
     p.airJumpUsed=false
     p.grounded=true
@@ -177,5 +234,11 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
       p.vx=p.vz=0
     }
   }
-  if (p.y < Math.min(-9,platforms[p.checkpoint].y-8) || p.vy < -25) respawn(p,level)
+  if (p.y < Math.min(-9,platforms[p.checkpoint].y-8) || p.vy < -25) {
+    const last=p.webLast
+    respawn(p,level)
+    // Ignore repeats of a held shot at the spawn until the user releases or retargets.
+    p.webHeld=web
+    p.webLast=last
+  }
 }

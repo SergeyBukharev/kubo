@@ -1,6 +1,6 @@
 {
   "name": "kubo-skyrun",
-  "version": "1.0.0-beta.6",
+  "version": "1.0.0-beta.7",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,6 +19,7 @@
     "race": "node scripts/race.mjs",
     "test:audio": "node qa/sfx-check.mjs",
     "test:jump": "node scripts/jump-check.mjs",
+    "test:aim": "node scripts/aim-check.mjs",
     "test:editor": "node scripts/editor-check.mjs",
     "portraits": "node scripts/portraits.mjs",
     "media": "node scripts/media.mjs"

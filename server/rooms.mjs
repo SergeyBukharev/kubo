@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
-import { TICK, createPlayer, resetPlayer, respawn, stepPlayer } from '../public/physics.js';
+import { TICK, clearWeb, createPlayer, resetPlayer, respawn, sameWebPoint, stepPlayer } from '../public/physics.js';
 import { playableLevel } from '../public/levels.js';
 
 const CAPACITY = 8;
@@ -48,8 +48,7 @@ function control(ws, member, level, data) {
     if (player.skin !== 'spider') {
       input.webDown = false;
       input.pressAim = null;
-      player.state.webTarget = -1;
-      player.state.webHeld = player.state.webGlide = false;
+      clearWeb(player.state);
     }
     return;
   }
@@ -58,6 +57,7 @@ function control(ws, member, level, data) {
     if (player.state.paused !== data.paused) {
       member.input = idle(input.seq);
       player.state.paused = data.paused;
+      clearWeb(player.state);
     }
     return;
   }
@@ -82,7 +82,11 @@ function control(ws, member, level, data) {
   input.held = jump;
   // Remember the original aim even if a short tap ends before the next tick.
   input.aim = aim;
-  if (web && !input.webDown && player.skin === 'spider') input.pressAim = aim;
+  if (web && player.skin === 'spider') {
+    if (!input.webDown || !sameWebPoint(data.point, input.point)) input.pressAim = aim;
+    // Keep this world-space hit through a release packet before the next tick.
+    input.point = data.point;
+  }
   input.webDown = web && player.skin === 'spider';
   member.lastInput = performance.now();
 }
@@ -192,7 +196,11 @@ export function attachRooms(http, getLevel, verify) {
           // A release tick separates two queued impulses for the shared physics.
           input.jump = input.presses > 0 && !player.state.jumpHeld;
           if (input.jump) input.presses--;
-          input.web = input.pressAim !== null ? !player.state.webHeld : input.webDown;
+          // Re-aiming fires immediately. Only another press on the same point
+          // needs a release tick before the next cast.
+          input.web = input.pressAim !== null
+            ? !player.state.webHeld || !sameWebPoint(input.point, player.state.webLast)
+            : input.webDown;
           if (input.web && input.pressAim !== null) {
             input.aim = input.pressAim;
             input.pressAim = null;

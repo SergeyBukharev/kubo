@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import WebSocket from 'ws'
-import {createPlayer,stepPlayer,respawn,resetPlayer,selectAnchor,webPoint,TICK} from '../public/physics.js'
+import {createPlayer,stepPlayer,respawn,resetPlayer,selectAnchor,webPoint,TICK,WEB_DROP} from '../public/physics.js'
 import {levels,playableLevel} from '../public/levels.js'
 import {startServer} from '../server.mjs'
 
@@ -197,4 +197,141 @@ test('Rooms reject malformed web and aim inputs',async t=>{
     other.send({type:'input',x:0,z:0,seq:1,...bad})
     assert.equal((await other.read(m=>m.players.some(p=>p.ack===1))).type,'error')
   }
+})
+
+const edge={i:1,x:1.25,y:-.2,z:-6.05}
+const ghost={i:2,x:7.95,y:4,z:1.2}
+test('A clicked side pulls to its own coordinates, climbs the ledge and stays released on landing',()=>{
+  const p=createPlayer(level)
+  const input={...right,point:edge}
+  advance(p,input)
+  assert.equal(p.webTarget,1)
+  assert.deepEqual(p.webPoint,edge)
+  advance(p,input,90)
+  assert.equal(p.ground,1)
+  assert.equal(p.webPoint,null)
+  assert.ok(Math.abs(p.x-edge.x)<.25 && Math.abs(p.z-edge.z)<.25)
+  advance(p,{...input,point:ghost})
+  assert.deepEqual(p.webPoint,ghost)
+})
+
+test('Explicit aim stays in world space and switches to a different point on the same ghost',()=>{
+  const p=createPlayer(level)
+  const point={...ghost}
+  advance(p,{...cast,point})
+  point.x=6
+  assert.deepEqual(p.webPoint,ghost)
+  advance(p,{web:true,aim:2,point:ghost},100)
+  assert.ok(Math.hypot(p.x-ghost.x,p.z-ghost.z,p.y-ghost.y+WEB_DROP)<.01)
+  advance(p,{...cast,point},100)
+  assert.deepEqual(p.webPoint,point)
+  assert.ok(Math.abs(p.x-point.x)<.01)
+  advance(p,{...cast,point,jump:true})
+  advance(p,{...cast,point:{...point}},5)
+  assert.equal(p.webTarget,-1)
+  assert.equal(p.webPoint,null)
+  advance(p,{...cast,point:ghost})
+  assert.equal(p.webTarget,2)
+  advance(p,cast)
+  assert.equal(p.webTarget,1)
+})
+
+test('Invalid explicit points cannot fall back to an island in the camera direction',async()=>{
+  const {canAttach}=await import('../public/physics.js')
+  const p=createPlayer(level)
+  for(const point of [null,{}, {...ghost,i:0},{...ghost,i:1.5},{...ghost,i:12},
+    {...ghost,x:NaN},{...ghost,x:9},{...ghost,y:5},{...ghost,y:3.5},
+    {...edge,y:2},{...edge,y:-5},{...edge,x:-6},{i:3,x:0,y:0,z:-30}]){
+    assert.equal(canAttach(p,level,point),false)
+    advance(p,{...cast,point})
+    assert.equal(p.webTarget,-1)
+    assert.equal(p.webPoint,null)
+    assert.ok(!p.started)
+  }
+  assert.equal(canAttach(p,level,{i:2,x:7,y:4.8,z:0}),true)
+  assert.equal(canAttach(p,level,{...edge,y:-2.2,z:-8}),true)
+  const far={platforms:[level.platforms[0],{...level.platforms[1],z:-15}]}
+  assert.equal(canAttach(p,far,{i:1,x:0,y:0,z:-13.5}),true)
+  assert.equal(canAttach(p,far,{i:1,x:0,y:0,z:-14.5}),false)
+})
+
+test('A stale held point cannot pull the player back after automatic respawn',()=>{
+  const p=createPlayer(level)
+  Object.assign(p,{y:-12,ground:-1,grounded:false})
+  const input={...cast,point:ghost}
+  advance(p,input,5)
+  assert.equal(p.falls,1)
+  assert.equal(p.webPoint,null)
+  assert.equal(p.ground,0)
+  advance(p,{})
+  advance(p,input)
+  assert.deepEqual(p.webPoint,ghost)
+})
+
+test('A jump wins over a simultaneous change of aim and does not automatically recast',()=>{
+  for(const next of [cast,{...cast,point:edge}]){
+    const p=createPlayer(level)
+    advance(p,{...cast,point:ghost},12)
+    advance(p,{...next,jump:true})
+    advance(p,next,3)
+    assert.equal(p.webTarget,-1)
+    assert.equal(p.webPoint,null)
+  }
+})
+
+test('Room peers see the precise point, immediate retarget and cleanup on pause',async t=>{
+  const url=await serve(t)
+  const spider=await join(url,'spider')
+  const peer=await join(url,'cat')
+  const input={type:'input',x:0,z:0,web:true,aim:0}
+  const runner=packet=>packet.players.find(p=>p.id===spider.id)
+  const shot=async(seq,point)=>{
+    spider.send({...input,seq,point})
+    return runner(await peer.read(m=>runner(m).ack===seq)).state
+  }
+  const target={i:11,x:5,y:2.5,z:-6.5}
+  assert.deepEqual((await shot(1,{...target,extra:'discard'})).webPoint,target)
+  const other={...target,x:3.75}
+  assert.deepEqual((await shot(2,other)).webPoint,other)
+  // The exact nearest island depends on elapsed simulation ticks between packets.
+  const auto=await shot(3,undefined)
+  const targetBlock=playableLevel(levels[0]).platforms[auto.webTarget]
+  assert.ok(targetBlock)
+  assert.deepEqual(auto.webPoint,{i:auto.webTarget,...webPoint(targetBlock)})
+  assert.deepEqual((await shot(4,target)).webPoint,target)
+  spider.send({type:'pause',paused:true})
+  const paused=runner(await peer.read(m=>runner(m).state.paused)).state
+  assert.equal(paused.webTarget,-1)
+  assert.equal(paused.webPoint,null)
+  assert.equal(paused.webHeld,false)
+})
+
+test('A fast explicit tap retains its target until consumed and misses remain misses',async t=>{
+  const url=await serve(t)
+  const player=await join(url,'spider')
+  const input={type:'input',x:0,z:0,web:true,aim:0}
+  player.send({...input,point:{i:11,x:99,y:0,z:0},seq:1})
+  const miss=await player.read(m=>m.players[0].ack===1)
+  assert.equal(miss.players[0].state.started,false)
+  player.send({...input,web:false,seq:2})
+  player.send({...input,point:{i:11,x:5,y:2.5,z:-6.5},seq:3})
+  player.send({...input,web:false,seq:4})
+  const tap=await player.read(m=>m.players[0].ack===4)
+  const p=tap.players[0].state
+  assert.ok(p.vx>0 && p.vz<0)
+  assert.equal(p.webPoint,null)
+})
+
+test('Retargeting then releasing in a single network tick preserves the second pull',async t=>{
+  const url=await serve(t)
+  const player=await join(url,'spider')
+  const input={type:'input',x:0,z:0,web:true,aim:0}
+  player.send({...input,point:{i:1,x:0,y:0,z:-8},seq:1})
+  await player.read(m=>m.players[0].ack===1)
+  player.send({...input,point:{i:11,x:5,y:2.5,z:-6.5},seq:2})
+  player.send({...input,web:false,seq:3})
+  const release=await player.read(m=>m.players[0].ack===3)
+  const p=release.players[0].state
+  assert.ok(p.vx>0 && p.vz<0)
+  assert.equal(p.webPoint,null)
 })

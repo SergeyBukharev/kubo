@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {createRunner,runnerColors} from './runner.js'
 import {buildWorld} from './world.js'
-import {above,selectAnchor,webPoint} from './physics.js'
+import {above,selectAnchor} from './physics.js'
+import {createWebPicker} from './web-pick.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
 import {createRetroView} from './retro.js'
@@ -24,7 +25,9 @@ export function createScene(canvas,level,preview=null){
   const {scene,renderer,fitRaster}=createRetroView(canvas)
   const camera=new T.PerspectiveCamera(57,1,.075,190)
   const shockwave=createShockwave(renderer)
-  const world=buildWorld(scene,level,renderer,preview)
+  const meshes=[]
+  const world=buildWorld(scene,level,renderer,preview,meshes)
+  let pick
   const labels=document.querySelector('#labels')
   const runners=new Map()
   const disc=new T.PlaneGeometry(1.42,1.12).rotateX(-Math.PI/2)
@@ -33,23 +36,42 @@ export function createScene(canvas,level,preview=null){
     new T.MeshBasicMaterial({color:0xffffd5,side:T.DoubleSide}))
   const thread=new T.CylinderGeometry(.043,.055,1,5,1,true).rotateX(Math.PI/2).translate(0,0,.5)
   const silk=new T.MeshBasicMaterial({color:0xeaffff})
-  // Frame the selected island without covering its ring or ghost crystal.
-  const anchor=new T.Group()
-  for(const outline of [true,false]){
-    const tip=outline?.68:.83,edge=outline?1.28:1.19,height=outline?.46:.29
-    const marker=new T.BufferGeometry()
-    marker.setAttribute('position',new T.Float32BufferAttribute([
-      -edge,-height,0, -tip,0,0, -edge,height,0,
-      edge,height,0, tip,0,0, edge,-height,0
-    ],3))
-    const arrows=new T.Mesh(marker,new T.MeshBasicMaterial({
-      color:outline?0x34215d:0x64fff3,transparent:true,depthWrite:false,depthTest:false
-    }))
-    arrows.renderOrder=outline?5:6
-    anchor.add(arrows)
-  }
   const end=new T.Vector3()
-  scene.add(landing,anchor)
+  const missEnd=new T.Vector3()
+  let missUntil=0,viewer
+  scene.add(landing)
+  // Input lives in CSS pixels. Picking and feedback must use the last drawn
+  // camera, regardless of the resolution of the WebGL framebuffer.
+  function screenPoint(point){
+    temp.copy(point).project(camera)
+    return {x:(1+temp.x)*canvas.clientWidth*.5,y:(1-temp.y)*canvas.clientHeight*.5}
+  }
+  function aim(x,y,assist=0){
+    if(!viewer)return null
+    pick??=createWebPicker(camera,level,meshes)
+    const hit=pick(viewer,x,y,canvas.clientWidth,canvas.clientHeight,assist)
+    if(!hit)return null
+    const {point}=hit
+    const distance=Math.hypot(point.x-viewer.x,point.y-viewer.y,point.z-viewer.z)
+    return {...hit,...screenPoint(point),distance}
+  }
+  function suggest(){
+    const pad=viewer&&level.platforms[selectAnchor(viewer,level,yaw)]
+    if(pad){
+      const pos=screenPoint(pad)
+      if(temp.z<1&&temp.z> -1&&Math.abs(temp.x)<.96&&Math.abs(temp.y)<.92)return pos
+    }
+    return {x:canvas.clientWidth/2,y:canvas.clientHeight*.46}
+  }
+  function miss(x,y){
+    if(!viewer||reduced)return
+    // Shoot toward the pointer even in empty sky. The strand retracts
+    // immediately and never pulls the player towards an unrelated island.
+    const depth=temp.copy(viewer).project(camera).z
+    missEnd.set(x*2/canvas.clientWidth-1,1-y*2/canvas.clientHeight,depth).unproject(camera)
+    missEnd.sub(camera.position).multiplyScalar(1.55).add(camera.position)
+    missUntil=performance.now()*.001+.22
+  }
   const temp=new T.Vector3()
   const start=level.platforms[0]
   const follow=chaseCamera(camera,level.platforms)
@@ -149,9 +171,10 @@ export function createScene(canvas,level,preview=null){
   }
   function draw(dt,time,self,me){
     follow(dt,me,yaw,tilt)
+    viewer=me
     world(time,camera,me.coins,me)
     let slot=0
-    anchor.visible=landing.visible=false
+    landing.visible=false
     for(const [id,{runner,player,blob,tag,web}] of runners){
       const mine=id===self,p=mine?me:player.state
       const {position,rotation}=runner.root
@@ -169,26 +192,27 @@ export function createScene(canvas,level,preview=null){
       const overlap=!mine&&Math.hypot(position.x-me.x,position.z-me.z,position.y-me.y)<.68
       runner.root.visible=!overlap
       const attached=web&&level.platforms[p.webTarget]
-      const hanging=attached?.type==='ghost'&&position.y<attached.y-1.6
-      if(!overlap)runner.animate(p.paused?0:dt,hanging?{...p,hanging}:p)
+      const hanging=attached?.type==='ghost'&&position.y<p.webPoint.y-1.6
+      const missed=web&&mine&&!attached&&missUntil>time
+      if(!overlap)runner.animate(p.paused?0:dt,hanging?{...p,hanging}:missed?{...p,webTarget:0}:p)
       if(web){
-        if(attached)end.copy(webPoint(attached))
+        const point=attached?p.webPoint:missed?missEnd:null
+        if(point){
+          end.copy(point)
+          if(!web.last||!web.last.equals(end)){
+            web.last=end.clone()
+            web.start=time
+          }
+        }else web.last=null
+        const length=missed?Math.max(0,1-Math.abs(missUntil-time-.11)/.11)
+          :!point||reduced?1:Math.min(1,.18+(time-web.start)*10)
         for(let side=0;side<2;side++){
           const line=web[side]
-          line.visible=!overlap&&!!attached
+          line.visible=!overlap&&!!point
           if(!line.visible)continue
           runner.webHand(line.position,side)
-          line.scale.z=line.position.distanceTo(end)
+          line.scale.z=line.position.distanceTo(end)*length
           line.lookAt(end)
-        }
-        if(mine&&!p.finished&&!p.webHeld){
-          const block=level.platforms[selectAnchor(p,level,yaw)]
-          if(block){
-            anchor.visible=true
-            anchor.position.copy(webPoint(block))
-            anchor.position.y+=block.type==='ghost'?0:1
-            anchor.quaternion.copy(camera.quaternion)
-          }
         }
       }
       let floor=-Infinity
@@ -218,7 +242,7 @@ export function createScene(canvas,level,preview=null){
     particles(dt)
     shockwave.render(scene,camera)
   }
-  return {draw,update,burst,boost,get yaw(){return yaw},
+  return {draw,update,burst,boost,aim,suggest,miss,get yaw(){return yaw},
     shockwave:shockwave.trigger,get waving(){return shockwave.active},
     orbit(x,y){yaw-=x;tilt=T.MathUtils.clamp(tilt-y*.65,-.24,.79)},
     reset(angle=0){yaw=angle;tilt=0}}

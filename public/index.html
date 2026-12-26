@@ -52,6 +52,11 @@
   <main id="game">
     <canvas id="view" aria-label="Трёхмерная трасса"></canvas>
     <div id="labels" aria-hidden="true"></div>
+    <div id="reticle" hidden aria-hidden="true">
+      <svg viewBox="0 0 36 36"><path d="M4 14V9L9 4h5m8 0h5l5 5v5m0 8v5l-5 5h-5m-8 0H9l-5-5v-5"/>
+        <circle cx="18" cy="18" r="2" fill="currentColor"/><path d="m14 14 8 8m0-8-8 8"/></svg>
+      <span></span>
+    </div>
     <div class="hud">
       <button id="course" class="glass" aria-label="Сменить трассу"><img src="/island.svg" width="43" height="43" alt=""><span><small id="number">Уровень 1</small><strong id="name">Небесные сады</strong></span><svg><use href="#down"/></svg></button>
       <div class="stats glass">
@@ -68,15 +73,15 @@
       <div id="keys" class="glass">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Бег</span>
         <span><kbd>Пробел</kbd> Прыжок ×2</span>
-        <span id="webKey"><kbd>E</kbd> Паутина</span>
-        <span><svg><use href="#mouse"/></svg> Обзор</span>
+        <span id="webKey"><kbd>ЛКМ</kbd> Паутина</span>
+        <span id="cameraKey"><kbd>ПКМ</kbd><svg><use href="#mouse"/></svg> Обзор</span>
         <span><kbd>R</kbd> Возврат</span>
       </div>
       <button class="glass square" id="recenter" title="Камера за спину (C)" aria-label="Камера за спину"><svg><use href="#aim"/></svg></button>
     </div>
     <div id="touch">
       <div id="stickArea"><div id="stick"><div id="knob"></div></div></div>
-      <button id="web" aria-label="Удерживайте, чтобы зацепиться паутиной"><svg><use href="#webIcon"/></svg></button>
+      <button id="web" aria-label="Потяните для прицеливания. Отпустите для выстрела. Коснитесь ещё раз, чтобы отцепиться"><svg><use href="#webIcon"/></svg></button>
       <button class="lime" id="leap" aria-label="Прыжок. Нажмите ещё раз в воздухе для двойного прыжка"><svg><use href="#jump"/></svg><span aria-hidden="true"><i></i><i></i></span></button>
     </div>
     <div id="status" class="glass" role="status">Загружаем острова…</div>
@@ -93,7 +98,7 @@
         <button data-skin="rabbit"><img loading="lazy" src="/rabbit.png" draggable="false" alt="">Кролик<svg><use href="#tick"/></svg></button>
         <button data-skin="spider"><img loading="lazy" src="/spider.png" draggable="false" alt="">Паук<svg><use href="#tick"/></svg></button>
       </div>
-      <p id="webHint">Наведи камеру на остров и удерживай <b>паутину</b><span> (E)</span>. На призрачном острове можно повиснуть. Прыжок отпустит нить.</p>
+      <p id="webHint"><span>Щёлкни по острову, чтобы зацепиться. Вращай камеру правой кнопкой мыши.</span><span>Коснись острова или потяни кнопку паутины. Отпусти на бирюзовой метке.</span> Прыжок отпустит нить.</p>
       <button id="wear" class="lime">Готово</button>
     </section>
     <section id="options" hidden>

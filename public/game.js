@@ -1,5 +1,5 @@
 import {levels,playableLevel} from './levels.js'
-import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer} from './physics.js'
+import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearWeb} from './physics.js'
 import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
 import {decodeMap} from './portable.js'
 import {setAudioActive,setMusic,selectMusic,setSound,sound} from './sfx.js'
@@ -126,7 +126,13 @@ for(const option of choices)option.onclick=()=>{
 }
 $('wear').onclick=close
 $('party').onclick=$('scores').onclick=()=>show('friends','Игроки')
-$('recenter').onclick=()=>{scene?.reset(me?.yaw);$('recenter').blur()}
+function recenter(){
+  scene?.reset(me?.yaw)
+  $('recenter').blur()
+}
+// A touch immediately after a camera swipe can lose its synthetic click.
+$('recenter').onpointerup=e=>{if(e.pointerType==='touch')recenter()}
+$('recenter').onclick=e=>{if(e.pointerType!=='touch')recenter()}
 $('remix').href='./editor.html?level='+encodeURIComponent(levelId)+mapHash
 if(testing){
   $('editor').href=$('tool').href=editorURL
@@ -253,8 +259,7 @@ function send(obj){
   if(standalone){
     if(obj.type==='pause')me.paused=obj.paused
     if(obj.type==='skin'||obj.paused){
-      me.webTarget=-1
-      me.webHeld=me.webGlide=false
+      clearWeb(me)
       if(obj.type==='skin')localSnapshot()
     }
     return
@@ -303,7 +308,7 @@ function snapshot(data){
   if(auth&&!restart){
     if(p.coins.length>auth.coins.length){scene.burst(p);sound('coin')}
     if(p.checkpoint>auth.checkpoint){toast('Контрольная точка!');sound('check');haptic('medium')}
-    if(fell){scene.reset();toast(p.checkpoint?'Возврат к флагу':'Возврат на старт');sound('fall')}
+    if(fell){inputs.aim.clear();scene.reset();toast(p.checkpoint?'Возврат к флагу':'Возврат на старт');sound('fall')}
     if(p.finished&&!auth.finished)finish(p)
   }
   auth=p
@@ -362,7 +367,7 @@ function render(now){
     residue+=dt
     const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused,residue>=TICK&&!waitFor&&!me.paused)
     const changed=previous.x!==input.x||previous.z!==input.z
-    if(!standalone&&!waitFor&&!panel.open&&(input.jump||previous.web!==input.web||now-lastSent>49||changed&&now-lastSent>=12)){
+    if(!standalone&&!waitFor&&!panel.open&&(input.jump||previous.web!==input.web||previous.point!==input.point||now-lastSent>49||changed&&now-lastSent>=12)){
       lastSent=now
       const seq=++sequence
       send({type:'input',...input,seq})
@@ -373,6 +378,7 @@ function render(now){
       previous=input
     }
     if(input.jump)expect=1
+    const stepped=residue>=TICK&&!waitFor&&!panel.open
     while(residue>=TICK&&!waitFor&&!panel.open){
       const grounded=me.grounded
       const vy=me.vy
@@ -387,7 +393,7 @@ function render(now){
     }
     if(waitFor||panel.open){residue=expect=0}
     if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished))localSnapshot()
-    if(skin==='spider')$('web').classList.toggle('attached',me.webTarget>=0)
+    if(skin==='spider')inputs.aim.sync(me,stepped)
     const jumps=String(Number(me.grounded||me.grace>0||me.webTarget>=0)+Number(!me.airJumpUsed))
     if($('leap').dataset.left!==jumps)$('leap').dataset.left=jumps
     const t=auth.finished?auth.elapsed:me.elapsed
@@ -405,6 +411,7 @@ function render(now){
     const delay=scene.waving?0:panel.open?100:idle?31:0
     if(!document.hidden&&(!lastDraw||now-lastDraw>=delay)){
       scene.draw(lastDraw?Math.min(.12,(now-lastDraw)/1000):dt,now/1000,self,pose)
+      if(skin==='spider'&&!disabled())inputs.aim.preview()
       lastDraw=now
     }
   }
@@ -441,7 +448,7 @@ async function boot(){
   try{scene=createScene($('view'),level,preview===null?null:preview/60)}
   catch(e){console.error(e);return fail('Для игры нужен WebGL 2. Проверьте аппаратное ускорение и обновите браузер.')}
   $('view').addEventListener('webglcontextlost',()=>fail('Графический контекст потерян. Перезапустите трассу.'))
-  inputs=controls({orbit:scene.orbit,invert:()=>inverted,resetCamera:()=>scene.reset(me?.yaw),respawn:()=>reset('respawn'),menu,disabled,spider:()=>skin==='spider'})
+  inputs=controls({scene,invert:()=>inverted,resetCamera:()=>scene.reset(me?.yaw),respawn:()=>reset('respawn'),menu,disabled,spider:()=>skin==='spider'})
   addEventListener('blur',stopInput)
   let tgActive=!tgFull||telegram.isActive!==false
   function visibility(){
