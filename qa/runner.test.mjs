@@ -9,6 +9,23 @@ function bounds(runner) {
   return new Box3().setFromObject(runner.root, true);
 }
 
+test('The glider is one reusable mesh, deployed only by the airborne pilot',()=>{
+  for(const skin of ['human','rabbit']){
+    const model=createRunner(0,skin)
+    const flying={gliding:true,grounded:false}
+    for(let i=0;i<30;i++)model.animate(1/60,flying)
+    const wing=model.root.getObjectByName('glider')
+    if(skin==='human'){
+      assert.ok(wing?.visible&&wing.isMesh&&bounds(model).max.x>1.6)
+      model.animate(.05,{grounded:true})
+      assert.equal(wing.visible,false)
+      model.animate(.05,flying)
+      assert.equal(model.root.getObjectByName('glider'),wing)
+    }else assert.equal(wing,undefined)
+    model.dispose()
+  }
+})
+
 test('the kitten blinks, moves both paws and flicks its tail in one skinned mesh', () => {
   const model = createRunner();
   const [mesh] = model.root.children;

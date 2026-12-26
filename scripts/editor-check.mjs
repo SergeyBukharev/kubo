@@ -20,7 +20,7 @@ const seed = {
 async function check(browser, touch) {
   const page = await browser.newPage({
     viewport:touch ? {width:390,height:844} : {width:1280,height:800},
-    isMobile:touch, hasTouch:touch, timezoneId:'Europe/Moscow'
+    isMobile:touch, hasTouch:touch, timezoneId:'Europe/Moscow', reducedMotion:'reduce'
   })
   const errors = []
   page.on('pageerror',e=>errors.push(e.message))
@@ -36,6 +36,41 @@ async function check(browser, touch) {
   }
   await open()
   assert.deepEqual(await draft(), seed)
+  const press = selector => touch ? page.tap(selector) : page.click(selector)
+  assert.equal(await page.locator('#hero').count(),1,'The preview needs a reach selector')
+  const maxReach = () => page.textContent('#reach-value')
+  const catReach = await maxReach()
+  assert.match(catReach,/\d.*м/)
+  for (const hero of ['human','rabbit','spider']) {
+    await press('#hero')
+    if (hero === 'human') {
+      assert.equal(await page.locator('#hero-choices button').count(),4)
+      await page.screenshot({path:join(tmpdir(),touch?'kubo-touch-choices.png':'kubo-editor-choices.png')})
+    }
+    await press('[data-hero="'+hero+'"]')
+    assert.equal(await page.getAttribute('#hero-portrait','src'),hero+'.png')
+    assert.notEqual(await maxReach(),catReach)
+  }
+  assert.match(await maxReach(),/28.*м/)
+  const zoneCenter = await page.locator('#marker').boundingBox()
+  const freeWidth = (await page.locator('.panel').boundingBox()).x || page.viewportSize().width
+  assert.ok(Math.abs(zoneCenter.x+zoneCenter.width/2 - (freeWidth-80)/2)<8,'Centre the range in the free part of the overview')
+  await page.screenshot({path:join(tmpdir(),touch?'kubo-touch-reach.png':'kubo-editor-reach.png')})
+  const zone = await page.locator('#scene').screenshot()
+  await press('#show-reach')
+  assert.equal(await page.getAttribute('#show-reach','aria-pressed'),'false')
+  assert.ok(!zone.equals(await page.locator('#scene').screenshot()),'The range must be drawn in the scene')
+  await press('#show-reach')
+  assert.equal(await page.getAttribute('#show-reach','aria-pressed'),'true')
+  assert.deepEqual(await draft(),seed,'Reach previews must not change the course')
+  await press('#hero')
+  await press('[data-hero="cat"]')
+  await press('#raise')
+  assert.notEqual(await maxReach(),catReach,'Dropping down to the target increases jump range')
+  await press('#undo')
+  assert.equal(await maxReach(),catReach)
+  assert.deepEqual(await draft(),seed)
+  await press('#fit')
   const view = await page.locator('#scene').boundingBox()
   const panel = await page.locator('.panel').boundingBox()
   // The centre of this straight, symmetric course falls on the middle island.
@@ -91,7 +126,6 @@ async function check(browser, touch) {
     assert.deepEqual(await draft(),seed,'Arrow keys in fields must not move an island')
     await page.locator('#x').blur()
   }
-  const press = selector => touch ? page.tap(selector) : page.click(selector)
   await press('#move-right')
   assert.equal((await draft()).level.platforms[1].x,.5)
   await press('#move-left')
@@ -108,6 +142,7 @@ async function check(browser, touch) {
   await press('#move-mode')
   await press('#third-person')
   assert.equal(await page.getAttribute('#third-person','aria-pressed'),'true')
+  assert.match(await page.textContent('#reach-label'),/№1/)
   assert.ok(await spawn.isHidden())
   assert.deepEqual(await draft(),seed,'Camera changes must leave the course untouched')
   await page.screenshot({path:join(tmpdir(),touch?'kubo-touch-runner.png':'kubo-editor-runner.png')})
@@ -116,6 +151,7 @@ async function check(browser, touch) {
   await press('#lower')
   assert.deepEqual(await draft(),seed)
   await press('#third-person')
+  assert.match(await page.textContent('#reach-label'),/№2/)
   assert.deepEqual(await spawn.boundingBox(),start,'The overview must retain its framing')
   await press('#previous')
   await press('#raise')
@@ -199,6 +235,7 @@ async function check(browser, touch) {
   const ghost = '[data-type="ghost"]'
   await press(ghost)
   assert.equal((await draft()).level.platforms[1].type,'ghost')
+  assert.equal(await maxReach(),'Призрак','A ghost cannot be a takeoff point for a cat')
   assert.match(await page.textContent('#distance'),/Паутина.*Стоять нельзя/)
   await press('#next')
   assert.match(await page.textContent('#distance'),/От призрака/)
@@ -222,7 +259,7 @@ async function check(browser, touch) {
   }
   assert.deepEqual(errors,[])
   await page.close()
-  console.log(touch?'Touch':'Mouse','spawn, cameras, shift-resize, arrows, drag, undo, persistence and lighting OK')
+  console.log(touch?'Touch':'Mouse','spawn, reach overlays, cameras, shift-resize, arrows, drag, undo, persistence and lighting OK')
 }
 
 let browser

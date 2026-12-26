@@ -11,8 +11,9 @@ test('Web shortcuts preserve all original platform indices and stay out of custo
     const playable=playableLevel(level)
     assert.deepEqual(level,original)
     assert.deepEqual(playable.platforms.slice(0,level.platforms.length),original.platforms)
-    const path=playable.platforms.slice(original.platforms.length)
+    const path=playable.platforms.filter(p=>p.type==='ghost')
     assert.equal(path.length,2)
+    assert.deepEqual(playable.platforms.slice(original.platforms.length,original.platforms.length+2),path)
     for(const ghost of path){
       assert.equal(ghost.type,'ghost')
       assert.equal(hasCoin(ghost),false)
@@ -20,7 +21,7 @@ test('Web shortcuts preserve all original platform indices and stay out of custo
         Math.abs(ghost.z-p.z)>=(p.d+ghost.d)/2))
     }
     assert.equal(playableLevel(playable),playable)
-    assert.equal(playableLevel(original),original)
+    assert.ok(!playableLevel(original).platforms.some(p=>p.type==='ghost'))
   }
 })
 
@@ -32,7 +33,7 @@ test('Map links preserve old type codes and allow ghost anchors between start an
   level.platforms[1].type='ghost'
   assert.equal(validateLevel(level),null)
   assert.deepEqual(decodeMap(encodeMap(level)),level)
-  assert.equal(playableLevel(level),level)
+  assert.deepEqual(playableLevel(level).platforms.filter(p=>p.type!=='island'),level.platforms)
   for(const index of [0,-1]){
     const invalid=structuredClone(level)
     invalid.platforms.at(index).type='ghost'
@@ -42,7 +43,7 @@ test('Map links preserve old type codes and allow ghost anchors between start an
 
 test('A ghost has a translucent pixel surface and a raised web anchor in every theme',()=>{
   for(const level of levels){
-    const ghost=playableLevel(level).platforms.at(-1)
+    const ghost=playableLevel(level).platforms.find(p=>p.type==='ghost')
     const {geometry,material}=platformMesh(ghost,level.theme)
     assert.ok(material.transparent)
     assert.equal(material.depthWrite,false)

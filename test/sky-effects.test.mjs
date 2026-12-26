@@ -73,7 +73,7 @@ test('The game raster follows the aspect ratio, including portrait and wide phon
   assert.deepEqual(rasterSize(0,0),[1,1])
 })
 
-test('One nearest-neighbour target handles the palette and wave without a framebuffer copy',t=>{
+test('One filterable target handles the palette and wave without a framebuffer copy',t=>{
   const renderer=recorder(),scene=new T.Scene(),camera=new T.Camera()
   let time=50
   t.mock.method(performance,'now',()=>time)
@@ -84,8 +84,8 @@ test('One nearest-neighbour target handles the palette and wave without a frameb
   assert.equal(renderer.copies.length,0)
   const buffer=renderer.targets[0]
   assert.equal(buffer.samples,0)
-  assert.equal(buffer.texture.magFilter,T.NearestFilter)
-  assert.equal(buffer.texture.minFilter,T.NearestFilter)
+  assert.equal(buffer.texture.magFilter,T.LinearFilter)
+  assert.equal(buffer.texture.minFilter,T.LinearFilter)
   assert.equal(renderer.targets[1],null)
   assert.equal(renderer.draws[0],scene)
   wave.trigger(popup)
@@ -103,8 +103,11 @@ test('One nearest-neighbour target handles the palette and wave without a frameb
   assert.ok(u.front.value>0&&u.front.value<far*.6)
   time+=850
   wave.render(scene,camera)
+  assert.ok(u.front.value>far*.5&&u.front.value<far*.7)
+  time+=1200
+  wave.render(scene,camera)
   assert.ok(u.front.value>=far)
-  time+=1100
+  time+=1300
   wave.render(scene,camera)
   assert.equal(u.front.value,-1)
   assert.equal(wave.active,false)

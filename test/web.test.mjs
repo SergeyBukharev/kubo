@@ -44,6 +44,45 @@ test('Only spider casts, starting the clock and preserving momentum on a quick r
   assert.ok(p.z < -2 && p.vz<0 && p.y>0)
 })
 
+test('Releasing a diagonal thread preserves the velocity vector until steering or landing',()=>{
+  const p=createPlayer(level)
+  advance(p,{web:true,point:{i:1,x:1.8,y:0,z:-9}},4)
+  const {vx,vy,vz}=p
+  assert.ok(vx>0 && vy>0 && vz<0)
+  advance(p,{x:-1})
+  assert.ok(p.webTarget===-1 && !p.webPoint && !p.webHeld && p.webGlide)
+  assert.equal(p.vx,vx)
+  assert.equal(p.vz,vz)
+  assert.ok(Math.abs(p.vy-(vy-24*TICK))<1e-8)
+  advance(p,{},20)
+  assert.equal(p.vx,vx)
+  assert.equal(p.vz,vz)
+  advance(p,{x:-1})
+  assert.ok(p.vx<vx && p.vx>vx-.3)
+  advance(p,{},24)
+  assert.ok(p.grounded && !p.webGlide)
+})
+
+test('A jump on the cast frame cannot trigger a second jump when the web is released',()=>{
+  const p=createPlayer(level)
+  advance(p,{...cast,jump:true})
+  const {vy,vz}=p
+  advance(p,{})
+  assert.equal(p.vz,vz)
+  assert.ok(Math.abs(p.vy-(vy-24*TICK))<1e-8 && !p.airJumpUsed)
+})
+
+test('Dropping from a stationary ghost anchor adds no launch impulse',()=>{
+  const p=createPlayer(level)
+  advance(p,right,135)
+  const {vx,vy,vz}=p
+  assert.ok(p.webTarget===2 && Math.hypot(vx,vy,vz)<.01)
+  advance(p,{})
+  assert.equal(p.vx,vx)
+  assert.equal(p.vz,vz)
+  assert.ok(Math.abs(p.vy-(vy-24*TICK))<1e-8)
+})
+
 test('Holding pulls onto a solid platform, keeps the target through turns, then detaches',()=>{
   const p = createPlayer(level)
   advance(p,cast)
@@ -86,7 +125,9 @@ test('Aim ignores the current platform, targets behind the camera and distant is
   assert.equal(selectAnchor(p,level,0),1)
   p.z=-8
   p.ground=1
-  assert.equal(selectAnchor(p,level,0),-1)
+  assert.equal(selectAnchor(p,level,0),3)
+  const far={platforms:[...level.platforms.slice(0,3),{...level.platforms[3],z:-37}]}
+  assert.equal(selectAnchor(p,far,0),-1)
   const point=webPoint(level.platforms[2])
   assert.ok(point.x===7 && point.z===0 && point.y>=4 && point.y<4.5)
 })
@@ -250,9 +291,9 @@ test('Invalid explicit points cannot fall back to an island in the camera direct
   }
   assert.equal(canAttach(p,level,{i:2,x:7,y:4.8,z:0}),true)
   assert.equal(canAttach(p,level,{...edge,y:-2.2,z:-8}),true)
-  const far={platforms:[level.platforms[0],{...level.platforms[1],z:-15}]}
-  assert.equal(canAttach(p,far,{i:1,x:0,y:0,z:-13.5}),true)
-  assert.equal(canAttach(p,far,{i:1,x:0,y:0,z:-14.5}),false)
+  const far={platforms:[level.platforms[0],{...level.platforms[1],z:-28}]}
+  assert.equal(canAttach(p,far,{i:1,x:0,y:0,z:-28}),true)
+  assert.equal(canAttach(p,far,{i:1,x:0,y:0,z:-28.01}),false)
 })
 
 test('A stale held point cannot pull the player back after automatic respawn',()=>{

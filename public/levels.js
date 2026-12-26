@@ -1,3 +1,5 @@
+import {generateIslands} from './islands.js'
+
 // Coordinates refer to the top centre of a platform, in metres.
 function course(name, theme, rows) {
   const platforms = rows.map(([x, y, z, w, d, type = 'normal']) => ({x, y, z, w, d, type}))
@@ -61,10 +63,12 @@ const webRoutes = new Map([
   [levels[2], [[5,3,-6.5], [8.5,5,-11.5]]]
 ])
 export function playableLevel(level) {
-  const route = webRoutes.get(level)
-  if (!route) return level
+  if (level.training || level.platforms.some(p=>p.type==='island')) return level
+  const route = webRoutes.get(level) ?? []
   const ghosts = route.map(([x,y,z]) => ({x,y,z,w:3,d:3,type:'ghost'}))
-  return {...level, platforms:[...level.platforms,...ghosts]}
+  const playable = {...level, platforms:[...level.platforms,...ghosts]}
+  playable.platforms.push(...generateIslands(playable))
+  return playable
 }
 
 const limits = {x:[-40,40], y:[-6,25], z:[-160,20], w:[2,14], d:[2,14]}

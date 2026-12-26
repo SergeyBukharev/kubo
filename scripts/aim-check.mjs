@@ -49,7 +49,11 @@ try{
     }
     const ghost=project(viewport,3.75,2.5,-7)
     const solid=project(viewport,-1.32,0,-7)
-    const tap=pos=>touch?page.touchscreen.tap(pos.x,pos.y):page.mouse.click(pos.x,pos.y)
+    const cast=async pos=>{
+      if(touch)return page.touchscreen.tap(pos.x,pos.y)
+      await page.mouse.move(pos.x,pos.y)
+      await page.mouse.down()
+    }
     await start()
     if(!touch){
       await page.mouse.move(60,125)
@@ -61,17 +65,22 @@ try{
       await page.waitForSelector('#reticle[data-state="ready"]')
       await page.screenshot({path:'qa/aim-mouse.png'})
     }
-    await tap(ghost)
+    await cast(ghost)
     await until(()=>states.some(p=>p.webTarget===11&&p.webPoint),'Missing ghost grip')
     const anchor=shots[0].point
     assert.equal(anchor.i,11)
     assert.ok(Math.abs(anchor.x-3.75)<.2&&Math.abs(anchor.z+7)<.65,JSON.stringify(anchor))
     if(!touch)await page.mouse.move(solid.x,solid.y)
-    await until(()=>states.at(-1)?.webTarget===11&&states.at(-1)?.z< -6.5,'Grip was lost')
+    await until(()=>states.at(-1)?.webTarget===11&&states.at(-1)?.z<(touch?-6.5:-1),'Grip was lost')
     assert.ok(shots.every(s=>s.point.x===anchor.x&&s.point.z===anchor.z),'Hover redirected active web')
     if(touch)await page.tap('#leap')
-    else await page.keyboard.press('Space')
-    await until(()=>states.at(-1)?.webTarget===-1,'Jump should detach')
+    else await page.mouse.up()
+    await until(()=>states.at(-1)?.webTarget===-1,'Jump or mouse-up should detach')
+    if(!touch){
+      const released=states.at(-1)
+      assert.ok(released.webGlide&&released.vz<0)
+      await until(()=>states.at(-1).z<released.z-.3,'Mouse release should preserve momentum')
+    }
     await start()
     if(touch){
       const cdp=await page.context().newCDPSession(page)
@@ -126,8 +135,9 @@ try{
       await page.tap('#web')
       await until(()=>states.at(-1)?.webTarget===-1,'Tap to release anchor')
     }else{
-      await tap(solid)
+      await cast(solid)
       await until(()=>states.some(p=>p.ground===1),'Missing solid landing')
+      await page.mouse.up()
       assert.ok(Math.abs(states.at(-1).x+1.32)<.4,'Grip should pull to the exact side')
       const n=shots.length
       await page.mouse.down({button:'right'})

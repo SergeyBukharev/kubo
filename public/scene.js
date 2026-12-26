@@ -2,7 +2,7 @@ import * as T from 'three'
 import {createRunner,runnerColors} from './runner.js'
 import {buildWorld} from './world.js'
 import {buildTrainingWorld} from './training-world.js'
-import {above,selectAnchor,webRange} from './physics.js'
+import {above,selectAnchor,webRange,SLOW_RATE} from './physics.js'
 import {createWebPicker} from './web-pick.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
@@ -77,7 +77,7 @@ export function createScene(canvas,level,preview=null){
   const temp=new T.Vector3()
   const start=level.platforms[0]
   const follow=chaseCamera(camera,level.platforms,level.bounds)
-  let tilt=0,yaw=0
+  let tilt=0,yaw=0,zoom=0,worldTime=0
   const fit=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
@@ -172,9 +172,10 @@ export function createScene(canvas,level,preview=null){
     }
   }
   function draw(dt,time,self,me){
-    follow(dt,me,yaw,tilt)
+    follow(dt,me,yaw,tilt,zoom)
     viewer=me
-    world(time,camera,me.coins,me)
+    worldTime+=dt*(me.slow?SLOW_RATE:1)
+    world(worldTime,camera,me.coins,me)
     let slot=0
     landing.visible=false
     for(const [id,{runner,player,blob,tag,web}] of runners){
@@ -196,7 +197,7 @@ export function createScene(canvas,level,preview=null){
       const attached=web&&level.platforms[p.webTarget]
       const hanging=attached?.type==='ghost'&&position.y<p.webPoint.y-1.6
       const missed=web&&mine&&!attached&&missUntil>time
-      if(!overlap)runner.animate(p.paused?0:dt,hanging?{...p,hanging}:missed?{...p,webTarget:0}:p)
+      if(!overlap)runner.animate(p.paused?0:dt*(p.slow?SLOW_RATE:1),hanging?{...p,hanging}:missed?{...p,webTarget:0}:p)
       if(web){
         const point=attached?p.webPoint:missed?missEnd:null
         if(point){
@@ -247,5 +248,6 @@ export function createScene(canvas,level,preview=null){
   return {draw,update,burst,boost,aim,suggest,miss,webRange:webRange(level),get yaw(){return yaw},
     shockwave:shockwave.trigger,get waving(){return shockwave.active},
     orbit(x,y){yaw-=x;tilt=T.MathUtils.clamp(tilt-y*.65,-.24,.79)},
-    reset(angle=0){yaw=angle;tilt=0}}
+    zoom(delta){zoom=T.MathUtils.clamp(zoom+delta,-2.25,3)},
+    reset(angle=0){yaw=angle;tilt=zoom=0}}
 }

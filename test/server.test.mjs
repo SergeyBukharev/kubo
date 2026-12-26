@@ -210,6 +210,56 @@ test('skin choices are visible to peers on join and can change without resetting
   await receive(two.ws, p => p.type === 'error');
 });
 
+test('peers see independent cat and glider powers, cleared by switching skins or pausing', async t => {
+  const url = await serve(t);
+  const cat = await connect(url, { skin: 'cat' });
+  const human = await connect(url, { skin: 'human' });
+  const runner = (packet, client) => packet.players.find(p => p.id === client.first.id);
+  const input = { type: 'input', x: 0, z: 0, jump: true, ability: true, seq: 1 };
+  cat.send(input);
+  human.send(input);
+  const active = await receive(human.ws, p => p.players.every(player => player.ack === 1));
+  const slow = runner(active, cat).state;
+  const flying = runner(active, human).state;
+  assert.ok(slow.slow && !slow.gliding && slow.y > 0 && slow.z === 0);
+  assert.ok(flying.gliding && !flying.slow && flying.y > 0 && flying.z < 0);
+
+  cat.send({ type: 'skin', skin: 'human' });
+  human.send({ type: 'pause', paused: true });
+  const cleared = await receive(cat.ws, p =>
+    runner(p, cat).skin === 'human' && runner(p, human).state.paused);
+  for (const { state } of cleared.players) {
+    assert.equal(state.gliding, false);
+    assert.equal(state.slow, false);
+  }
+  human.send({ type: 'pause', paused: false });
+  const resumed = await receive(cat.ws, p => !runner(p, human).state.paused);
+  assert.equal(runner(resumed, human).state.gliding, false);
+});
+
+test('three rapid rabbit taps are all simulated before the final acknowledgement', async t => {
+  const url = await serve(t);
+  const rabbit = await connect(url, { skin: 'rabbit' });
+  const peer = await connect(url);
+  for (let seq = 1; seq <= 6; seq++) {
+    rabbit.send({ type: 'input', x: 0, z: 0, seq, jump: seq % 2 === 1 });
+  }
+  const runner = packet => packet.players.find(p => p.id === rabbit.first.id);
+  const result = await receive(peer.ws, p => runner(p).ack === 6);
+  const { state } = runner(result);
+  assert.ok(state.airJumpUsed && state.thirdJumpUsed && !state.grounded && state.vy > 0);
+});
+
+test('ability input must be a boolean', async t => {
+  const url = await serve(t);
+  for (const ability of [1, 'true', null]) {
+    const { ws, send } = await connect(url);
+    send({ type: 'input', x: 0, z: 0, seq: 1, ability });
+    const packet = await receive(ws, p => p.type === 'error' || p.players.some(player => player.ack === 1));
+    assert.equal(packet.type, 'error');
+  }
+});
+
 test('repeated held input is one jump, while two fast taps both reach the simulation', async t => {
   const url = await serve(t);
   const { ws, send } = await connect(url);

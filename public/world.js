@@ -143,13 +143,7 @@ function land(b,x,y,z,w,d,p,theme,r,depth=1){
   }
   return terrainFaces
 }
-function mill(scene,b,x,y,z,p,scale,animations){
-  const s=scale
-  b.cyl(0xffeed0,x,y+2*s,z,1.1*s,1.65*s,4*s,8)
-  b.cyl(0xab472d,x,y+4.15*s,z,1.5*s,1.5*s,.4*s,8)
-  b.cyl(0xf1523d,x,y+5.12*s,z,.14*s,1.66*s,1.7*s,8)
-  b.box(0x753831,x,y+.86*s,z+1.47*s,.9*s,1.75*s,.2*s)
-  b.box(0x693742,x-.76*s,y+2.32*s,z+1*s,.46*s,.7*s,.25*s)
+function millRotor(){
   const rotor=new Batch()
   rotor.cyl(0x7b3b2a,0,0,.1,.32,.32,1.25,6,0,0,pi/2)
   rotor.ball(0xffb825,0,0,.75,.21)
@@ -159,11 +153,33 @@ function mill(scene,b,x,y,z,p,scale,animations){
     rotor.box(0xfff1d0,u*2.44+.34*v,v*2.44-.34*u,0,.6,2.32,.13,a)
     rotor.box(0xe33130,u*3.3+.34*v,v*3.3-.34*u,.075,.6,.23,.04,a)
   }
-  const blades=rotor.mesh()
+  return rotor.mesh()
+}
+// Share the geometry across mills, including repeated editor previews.
+let rotorTemplate
+function mill(b,x,y,z,s,animations){
+  b.cyl(0xffeed0,x,y+2*s,z,1.1*s,1.65*s,4*s,8)
+  b.cyl(0xab472d,x,y+4.15*s,z,1.5*s,1.5*s,.4*s,8)
+  b.cyl(0xf1523d,x,y+5.12*s,z,.14*s,1.66*s,1.7*s,8)
+  b.box(0x753831,x,y+.86*s,z+1.47*s,.9*s,1.75*s,.2*s)
+  b.box(0x693742,x-.76*s,y+2.32*s,z+1*s,.46*s,.7*s,.25*s)
+  rotorTemplate??=millRotor()
+  const blades=rotorTemplate.clone()
   blades.position.set(x,y+3.71*s,z+1.5*s)
   blades.scale.setScalar(s)
-  scene.add(blades)
-  animations.push(t=>blades.rotation.z=.5-.36*t)
+  blades.rotation.z=.5
+  animations?.push(t=>blades.rotation.z=.5-.36*t)
+  return blades
+}
+function grove(b,v,p,theme,r,animations){
+  // Keep the approach and the centre open for landings from the route.
+  const {x,y,z,w,d,dx,dz}=v
+  for(let n=-2;n<=2;n++){
+    if(v.mill&&Math.abs(n)<2)continue
+    const bank=Math.abs(n)===2?-.02:.34
+    tree(b,x+w*(dx*bank+dz*n*.17),y,z+d*(dz*bank+dx*n*.17),w*(.23+r()*.23),p,theme)
+  }
+  if(v.mill)return mill(b,x+dx*w*.24,y,z+dz*d*.24,w/12,animations)
 }
 function balloon(scene,x,y,z,s,c,animations) {
   const b=new Batch()
@@ -193,6 +209,7 @@ function landscape(scene,p,theme,level,animations){
   const r=random(58+theme)
   const first=level.platforms[0],dx=first.x,dy=first.y,dz=first.z
   const base=Math.min(...level.platforms.map(v=>v.y))-6
+  const start=Math.max(...level.platforms.map(v=>v.z))
   const end=Math.min(...level.platforms.map(v=>v.z))
   const puffs=[],puff=new T.Object3D()
   function billow(x,y,z,w,h,d,rz=0,ry=0){
@@ -222,43 +239,34 @@ function landscape(scene,p,theme,level,animations){
       billow(x+s*u*1.09,y+s*h*.28,z+s*(r()-.5),1.56*s,h*s,s*1.4,r()*.4,n)
     }
   }
-  for(let z=dz+33;z>=end-52;z-=11){
+  for(let z=start+33;z>=end-52;z-=11){
+    // Bound the terrain in this strip, including generated islands. A course
+    // can turn east or double back past its start in the editor.
+    let left=Infinity,right=-Infinity
+    for(const v of level.platforms){
+      if(Math.abs(v.z-z)>v.d/2+18)continue
+      left=Math.min(left,v.x-v.w/2)
+      right=Math.max(right,v.x+v.w/2)
+    }
+    if(left===Infinity){left=dx-10;right=dx+10}
+    const center=(left+right)/2
     for(let n=-1;n<=1;n+=2){
-      const x=dx+n*(27+r()*27)
+      const edge=n<0?left:right
+      const x=edge+n*(17+r()*24)
       const h=20+r()*15
       range.cyl(p.hill,x,base-22+h/2,z,2.5,12,h,7,0,h)
       range.cyl(theme===2?p.rock:0xfaffff,x,base-24+h,z,1,3.3,5,7,0,h)
       foothills(x,z)
-      cloud(dx+n*(29+r()*28),dy+3+r()*10,z,1.65+r()*1.7)
+      cloud(edge+n*(21+r()*25),dy+3+r()*10,z,1.65+r()*1.7)
     }
-    cloud(dx+(r()-.5)*16,base-6-r()*3,z,2.6+r()*1.2)
-    for(let k=-1;k<=1;k+=2)cloud(dx+k*(9+r()*18),base-3-r()*4,z+6,1.7+r()*2)
+    cloud(center+(r()-.5)*16,base-6-r()*3,z,2.6+r()*1.2)
+    for(const edge of [left,right])cloud(edge-8+r()*18,base-3-r()*4,z+6,1.7+r()*2)
+    if(right-left>55)for(const edge of [left,right])cloud((center+edge)/2,base-7,z,3)
   }
   const bank=new T.InstancedMesh(new T.IcosahedronGeometry(1.1),
     new T.MeshLambertMaterial({color:0xd8e8ff,emissive:0x51669a,flatShading:true}),puffs.length)
   puffs.forEach((matrix,i)=>bank.setMatrixAt(i,matrix))
   animations.push(t=>bank.position.x=3*Math.sin(t*.052))
-  // Decorative islands never intersect the playable route, including custom maps.
-  function island(x,y,z,d,m=false){
-    if(level.platforms.some(v=>Math.abs(v.x-x)<v.w/2+d*.63+2&&Math.abs(v.z-z)<v.d/2+d*.63+2)) return
-    const b=new Batch()
-    land(b,x,y,z,d,d*.83,p,theme,r,d*.31)
-    for(let n=0;n<8;n++) {
-      const a=2*pi*n/8,dist=n%2?.36:.29
-      if(m&&n<3)continue
-      tree(b,x+Math.cos(a)*dist*d,y,z+Math.sin(a)*dist*d*.88,d*(.17+r()*.28),p,theme)
-    }
-    if(m)mill(scene,b,x+.08*d,y,z,p,d/12,animations)
-    scene.add(islandMesh(b))
-  }
-  island(dx-15,dy-.3,dz-19,11,true)
-  island(dx+18,dy-2.6,dz-14,8)
-  island(dx-8.5,dy-4,dz-6,5.6)
-  island(dx+10.5,dy-4.8,dz-4,6.5)
-  island(dx-4.5,dy+4,dz-36,7)
-  for(let z=dz-35;z>end-34;z-=17){
-    for(const n of [-1,1]) island(dx+n*(17+8*r()),dy-2+r()*10,z+r()*6,8+r()*6,r()>.71)
-  }
   balloon(scene,dx+16,dy+6.7,dz-21,2.05,0xff3d43,animations)
   balloon(scene,dx-11.5,dy+7.8,dz-29,1.36,0xff982a,animations)
   balloon(scene,dx-29,dy+13,dz-59,2.3,0x7439dd,animations)
@@ -332,15 +340,17 @@ function gold(){
   b.ball(0xfffee6,-.33,.4,.11,.155,.055,.055,-.48)
   return b.mesh(new T.MeshLambertMaterial({vertexColors:true,emissive:0x955300}))
 }
-export function platformMesh(v,theme=0,r=random(7)){
+export function platformMesh(v,theme=0,r=random(7),animations){
   if(v.type==='ghost')return ghostMesh(v)
   const p=themes[theme]
   const b=new Batch()
   const {x,y,z,w,d,type}=v
   const ice=type==='ice',home=type==='start',check=type==='check',spring=type==='spring'
   const palette=ice?{...p,grass:0x6ee8ff,lip:0x2789ee,soil:0xb8faff}:check?{...p,grass:0x4ddda9,lip:0x00b4b0}:p
-  const terrainFaces=land(b,x,y,z,w,d,palette,theme,r,home?2.2:1)
-  if(!ice&&!spring)decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
+  const terrainFaces=land(b,x,y,z,w,d,palette,theme,r,home||type==='island'?2.2:1)
+  let blades
+  if(type==='island')blades=grove(b,v,p,theme,r,animations)
+  else if(!ice&&!spring)decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
   const padStart=b.positions.length/9
   if(ice){
     for(let k=-1;k<=1;k++)b.box(0xd3ffff,x+k*w*.22,y+.015,z,w*.06,.02,d*.49,0,.42)
@@ -364,6 +374,7 @@ export function platformMesh(v,theme=0,r=random(7)){
   if(type==='finish')gateway(b,x,y,z,w)
   // Logical surfaces share a draw call with the flags, plants and loose debris.
   const mesh=islandMesh(b)
+  if(blades)mesh.add(blades)
   mesh.userData.webFaces={terrainFaces,padStart,padEnd}
   return mesh
 }
@@ -426,7 +437,7 @@ export function buildWorld(scene,level,renderer,preview=null,meshes){
   const ghosts=[]
   for(const [i,v] of level.platforms.entries()){
     const {x,y,z}=v
-    const ground=platformMesh(v,theme,r)
+    const ground=platformMesh(v,theme,r,animations)
     if(meshes)meshes[i]=ground
     ground.castShadow=ground.receiveShadow=v.type!=='ghost'
     scene.add(ground)

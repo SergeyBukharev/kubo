@@ -2,8 +2,10 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Batch, random } from './geometry.js'
 import { platformMesh } from './world.js'
+import { generateIslands } from './islands.js'
+import { createReachView } from './reach-view.js'
 import { createDaylight, localHour, previewMinutes } from './daylight.js'
-import { hasCoin, jumpReach, WEB_RANGE, WEB_DROP } from './physics.js'
+import { hasCoin, abilityReach, WEB_RANGE, WEB_DROP } from './physics.js'
 import { createRunner } from './runner.js'
 import { createShockwave } from './shockwave.js'
 import { createRetroView } from './retro.js'
@@ -203,14 +205,14 @@ function distanceHint(previous, p) {
   const gap = Math.hypot(Math.max(0, gapX), Math.max(0, gapZ))
   const rise = p.y - previous.y
   const spring = previous.type === 'spring'
-  const reach = jumpReach(rise,spring)
+  const reach = abilityReach(preview?.reach.skin ?? 'cat',rise,spring)
   const metres = value => value.toLocaleString('ru-RU', {maximumFractionDigits:1}) + ' м'
   const overlap = gapX < 0 && gapZ < 0 && Math.abs(rise) < 2
   label.classList.toggle('warn', overlap || reach === null || gap > reach*.8)
   if(overlap) label.textContent = 'Платформы пересекаются'
   else if(reach === null) label.textContent = 'Перепад ' + metres(rise) + ' · проверьте в тесте'
-  else if(gap > reach) label.textContent = 'Зазор ' + metres(gap) + ' · попробуйте двойной прыжок'
-  else label.textContent = 'Зазор ' + metres(gap) + ' · ' + (spring?'с пружины':'с разбега') + ' до ' + metres(reach)
+  else if(gap > reach) label.textContent = 'Зазор ' + metres(gap) + ' · предел ' + metres(reach)
+  else label.textContent = 'Зазор от №' + state.index + ' · ' + metres(gap) + ' (до ' + metres(reach) + ')'
 }
 
 function makeField(key, [name, min, max]) {
@@ -428,6 +430,7 @@ async function publish(test) {
   if (test) {
     const url = new URL(result.href,location.href)
     url.searchParams.set('test','1')
+    if (preview) url.searchParams.set('hero',preview.reach.skin)
     if ($('now').getAttribute('aria-pressed') === 'false') url.searchParams.set('preview',$('time').value)
     location.assign(url)
     return
@@ -524,15 +527,29 @@ function createPreview() {
   playerView.minPolarAngle = .44
   playerView.maxPolarAngle = 1.55
   let current = controls
-  let skin
-  try { skin = localStorage.getItem('kubo.skin') } catch { /* Fall back to the default skin. */ }
-  const runner = createRunner(0,skin)
+  const reach = createReachView(scene,changeHero)
+  let skin = reach.skin
+  let runner = createRunner(0,skin)
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.63,32).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color:0x12233e, transparent:true, opacity:.26, depthWrite:false}))
   shadow.position.y = .045
   shadow.scale.z = .8
   runner.root.add(shadow)
   scene.add(runner.root)
+  function changeHero(next) {
+    if (next !== skin) {
+      scene.remove(runner.root)
+      runner.dispose()
+      skin = next
+      runner = createRunner(0,skin)
+      runner.root.add(shadow)
+      scene.add(runner.root)
+    }
+    updateReach()
+    distanceHint(course.platforms[active-1],course.platforms[active])
+    if (!playerView.enabled && reach.zone.visible) frameZone(reach.zone)
+    render()
+  }
   const grid = new THREE.GridHelper(440, 110, 0xffffff, 0xffffff)
   grid.material.transparent = true
   grid.material.opacity = .29
@@ -552,6 +569,25 @@ function createPreview() {
   const cloudBank = clouds.mesh(clear)
   const lighting = createDaylight(scene,{editor:true,renderer,clouds:cloudBank})
   const islands = []
+  // The extra scenery is walkable in the game but isn't an editable route
+  // node. Keep it out of raycasting, framing, undo and saved level data.
+  const scenery = new Map()
+  function updateScenery(level) {
+    const remaining = new Set(scenery.keys())
+    for (const island of generateIslands(level)) {
+      const key = level.theme + JSON.stringify(island)
+      if (remaining.delete(key)) continue
+      const mesh = platformMesh(island,level.theme)
+      scenery.set(key,mesh)
+      scene.add(mesh)
+    }
+    for (const key of remaining) {
+      const mesh = scenery.get(key)
+      scene.remove(mesh)
+      mesh.geometry.dispose()
+      scenery.delete(key)
+    }
+  }
   const marker = $('marker')
   const spawn = $('spawn')
   let free, bounds
@@ -614,6 +650,11 @@ function createPreview() {
     else placeLabel(spawn,start,2.18)
     if (active === 0) marker.hidden = true
     else placeLabel(marker,p,p.type === 'finish' ? 4.5 : p.type === 'check' ? 4.15 : 2.2)
+    if (!marker.hidden && !spawn.hidden) {
+      const dx = parseFloat(marker.style.left)-parseFloat(spawn.style.left)
+      const dy = parseFloat(marker.style.top)-parseFloat(spawn.style.top)
+      if (Math.abs(dx)<49 && Math.abs(dy)<34) marker.style.top = parseFloat(spawn.style.top)-36+'px'
+    }
     marker.textContent = active+1
     placeHandles(p)
   }
@@ -648,8 +689,35 @@ function createPreview() {
     controls.enabled = grid.visible = !thirdPerson
     $('third-person').setAttribute('aria-pressed',thirdPerson)
     $('third-person').title = thirdPerson ? 'Вернуться к обзору' : 'Показать трассу со старта от третьего лица'
+    updateReach()
     if (thirdPerson) followStart(true)
     render()
+  }
+
+  function updateReach() {
+    const i = playerView.enabled ? 0 : active
+    const at = index => index === active && drag ? drag.position : course.platforms[index]
+    reach.update(at(i),i,at(i+1))
+  }
+
+  function frameZone(zone) {
+    const shift = zone.position.clone().sub(controls.target)
+    controls.target.add(shift)
+    camera.position.add(shift)
+    const {extent,radius} = zone.material.uniforms
+    const span = 2*(extent.value.length()+radius.value)
+    const pixels = Math.min(free-108,(canvas.clientHeight-174)/Math.cos(controls.getPolarAngle()))
+    camera.zoom = clamp(pixels*(camera.right-camera.left)/canvas.clientWidth/span,.01,controls.maxZoom)
+    controls.minZoom = Math.min(.35,camera.zoom)
+    centerOverview((free-80)/2,canvas.clientHeight/2)
+    controls.update()
+  }
+
+  // A view offset keeps the pivot in the unobstructed part of the screen at
+  // every zoom. An asymmetric frustum alone would drift behind the inspector.
+  function centerOverview(x,y) {
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    camera.setViewOffset(width,height,width/2-x,height/2-y,width,height)
   }
 
   function fit() {
@@ -691,12 +759,13 @@ function createPreview() {
     const usable = free < 375 ? free-44 : free
     const scale = Math.max(.1, Math.min((usable-32)/units.x, (height-top-bottom-12)/units.y) * .98)
     const x0 = usable/2, y0 = (height+top-bottom)/2
-    camera.left = -x0/scale
-    camera.right = (width-x0)/scale
-    camera.top = y0/scale
-    camera.bottom = (y0-height)/scale
+    camera.right = width/(2*scale)
+    camera.left = -camera.right
+    camera.top = height/(2*scale)
+    camera.bottom = -camera.top
     camera.zoom = 1
-    camera.updateProjectionMatrix()
+    controls.minZoom = .35
+    centerOverview(x0,y0)
     controls.update()
     render()
   }
@@ -721,6 +790,7 @@ function createPreview() {
     const previous = course
     course = level
     active = index
+    if (level.platforms !== previous?.platforms || level.theme !== previous?.theme) updateScenery(level)
     for (let i=0;i<Math.max(islands.length,level.platforms.length);i++) {
       const p = level.platforms[i]
       if (previous?.theme === level.theme && previous.platforms[i] === p) continue
@@ -783,6 +853,7 @@ function createPreview() {
 
   // A drag only rebuilds the selection rim, the coin and its two adjacent paths.
   function drawSelection(p) {
+    updateReach()
     if (selection) {
       scene.remove(selection)
       selection.geometry.dispose()
@@ -944,7 +1015,7 @@ function createPreview() {
   $('zoom-in').onclick = () => zoom(1.35)
   $('zoom-out').onclick = () => zoom(1/1.35)
   previewClock(render)
-  return {update,pulse}
+  return {update,pulse,reach}
 }
 
 const ring = new THREE.TorusGeometry(.56,.15,4,12)
@@ -961,6 +1032,7 @@ try {
 } catch (error) {
   console.warn('Предпросмотр недоступен', error)
   document.querySelector('.camera').hidden = true
+  document.querySelector('.reach').hidden = true
   document.querySelector('.elevation').hidden = true
   document.querySelector('.lighting').hidden = true
   $('hint').textContent = 'Для 3D-предпросмотра нужен WebGL 2. Выбирайте платформы стрелками.'

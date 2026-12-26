@@ -1,6 +1,6 @@
 import {levels,playableLevel} from './levels.js'
 import {training} from './training.js'
-import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearWeb,webRange} from './physics.js'
+import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearAbility,jumpsLeft,webRange} from './physics.js'
 import {resetParkour} from './parkour.js'
 import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
 import {decodeMap} from './portable.js'
@@ -44,7 +44,7 @@ const choices=[...document.querySelectorAll('[data-skin]')].filter(option=>{
 })
 const user=telegram?.initDataUnsafe?.user
 const skinKey=practice?'training.skin':'skin'
-let skin=localGet(skinKey)
+let skin=(testing&&query.get('hero'))||localGet(skinKey)
 if(!choices.some(option=>option.dataset.skin===skin))skin=choices[0].dataset.skin
 if(practice&&query.get('skin')==='spider')skin='spider'
 let photo=''
@@ -54,6 +54,19 @@ try{
 }catch{}
 function displaySkin(){
   document.body.classList.toggle('spider',skin==='spider')
+  const power=skin==='cat'||skin==='human',rabbit=skin==='rabbit'
+  $('ability').hidden=$('abilityKey').hidden=$('powerHint').hidden=!power
+  $('jumpLabel').textContent=rabbit?'Прыжок ×3':'Прыжок ×2'
+  $('leap').setAttribute('aria-label',rabbit?'Тройной прыжок':'Двойной прыжок')
+  $('leap').lastElementChild.lastElementChild.hidden=!rabbit
+  if(power){
+    const cat=skin==='cat'
+    const label=cat?'Замедление':'Планер'
+    $('ability').querySelector('use').setAttribute('href',cat?'#hourglass':'#wing')
+    $('ability').setAttribute('aria-label',label+' · Удерживайте')
+    $('abilityKey').lastElementChild.textContent=label
+    $('powerHint').lastElementChild.textContent=cat?'Время замедлится только для тебя. Секундомер идёт как обычно.':'В воздухе раскроется планер. Отпусти, чтобы сложить крыло.'
+  }
   for(const img of [$('avatar'),$('portrait')]){
     img.onerror=()=>{
       if(!photo)return
@@ -177,7 +190,7 @@ if(practice){
   $('changeSkin').textContent='Персонаж'
   const range=webRange(training)+' м'
   $('choices').querySelector('[data-skin=spider]').dataset.ability='Паутина · '+range
-  $('webHint').firstElementChild.textContent='Щёлкни по стене или платформе в пределах '+range+'. Поворачивай камеру правой кнопкой мыши.'
+  $('webHint').firstElementChild.textContent='Удерживай ЛКМ на стене или платформе в пределах '+range+'. Отпусти, чтобы лететь по инерции.'
   $('webHint').lastElementChild.textContent='Коснись стены или платформы в пределах '+range+'. Для точного выстрела потяни кнопку паутины и отпусти.'
   $('options').querySelector('p').textContent='Тренировка приостановлена.'
 }
@@ -313,7 +326,7 @@ function send(obj){
   if(standalone){
     if(obj.type==='pause')me.paused=obj.paused
     if(obj.type==='skin'||obj.paused){
-      clearWeb(me)
+      clearAbility(me)
       if(obj.type==='skin'){
         if(practice)resetParkour(me)
         localSnapshot()
@@ -439,7 +452,7 @@ function render(now){
     residue+=dt
     const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused,residue>=TICK&&!waitFor&&!me.paused)
     const changed=previous.x!==input.x||previous.z!==input.z
-    if(!standalone&&!waitFor&&!panel.open&&(input.jump||previous.web!==input.web||previous.point!==input.point||now-lastSent>49||changed&&now-lastSent>=12)){
+    if(!standalone&&!waitFor&&!panel.open&&(input.jump||previous.ability!==input.ability||previous.web!==input.web||previous.point!==input.point||now-lastSent>49||changed&&now-lastSent>=12)){
       lastSent=now
       const seq=++sequence
       send({type:'input',...input,seq})
@@ -454,9 +467,9 @@ function render(now){
     while(residue>=TICK&&!waitFor&&!panel.open){
       const grounded=me.grounded
       const vy=me.vy
-      const used=me.airJumpUsed
+      const used=me.airJumpUsed,third=me.thirdJumpUsed
       stepPlayer(me,{...input,jump:!!expect},level,TICK,skin)
-      if(me.airJumpUsed&&!used){scene.boost(me);sound('jump')}
+      if(me.airJumpUsed&&!used||me.thirdJumpUsed&&!third){scene.boost(me);sound('jump')}
       else if(me.vy>13&&vy<=0)sound('spring')
       else if(me.vy>9&&vy<=0)sound('jump')
       else if(!grounded&&me.grounded&&vy < -4)sound('land')
@@ -466,7 +479,11 @@ function render(now){
     if(waitFor||panel.open){residue=expect=0}
     if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished))localSnapshot()
     if(skin==='spider')inputs.aim.sync(me,stepped)
-    const jumps=String(Number(me.grounded||me.wallRun||me.grace>0||me.webTarget>=0)+Number(!me.airJumpUsed))
+    const jumps=String(jumpsLeft(me,skin))
+    const active=me.slow||me.gliding
+    $('game').classList.toggle('slow',!!me.slow)
+    $('ability').classList.toggle('active',!!active)
+    $('abilityKey').classList.toggle('active',!!active)
     if($('leap').dataset.left!==jumps)$('leap').dataset.left=jumps
     if(practice)drillHud(me)
     else{
@@ -496,7 +513,7 @@ function stopInput(){
   if(standalone||!connected||waitFor)return
   // A hidden tab may never get its next animation frame.
   const seq=++sequence
-  previous={x:0,z:0,jump:false,web:false}
+  previous={x:0,z:0,jump:false,web:false,ability:false}
   pending=[]
   expect=0
   send({type:'input',...previous,seq})
@@ -504,7 +521,7 @@ function stopInput(){
 async function boot(){
   if(!practice&&!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
   if(practice)level=training
-  else if(builtIn)level=playableLevel(levels[Number(levelId)-1])
+  else if(builtIn)level=levels[Number(levelId)-1]
   else if(standalone){
     try{level=decodeMap(mapToken)}catch{return fail('Ссылка на трассу повреждена.')}
   }
@@ -514,6 +531,7 @@ async function boot(){
     if(!response.ok)return fail(result.error)
     level=result.level
   }
+  level=playableLevel(level)
   selectMusic(level.theme)
   $('number').textContent=practice?'Паркур':testing?'Проверка':builtIn?'Уровень '+levelId:'Своя трасса'
   if(preview!==null)$('number').textContent='Тест · '+two(Math.floor(preview/60))+':'+two(preview%60)

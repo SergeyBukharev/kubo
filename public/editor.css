@@ -200,6 +200,54 @@ canvas.lifting { cursor: ns-resize; }
   #time::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: var(--lime); }
 }
 .camera { bottom: calc(var(--safe-bottom, 0px) + var(--edge)); left: calc(var(--safe-left, 0px) + var(--edge)); }
+.reach {
+  --accent: var(--lime);
+  top: var(--edge);
+  left: calc(var(--safe-left, 0px) + var(--edge) + 428px);
+  width: 214px;
+  container-type: inline-size;
+}
+#hero {
+  flex: 1;
+  min-width: 0;
+  padding: 0 5px;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+#hero span { flex: 1; }
+#hero img, [data-hero] img {
+  background: var(--accent);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+#hero svg { width: 16px; transform: rotate(-90deg); }
+#hero small, [data-hero] small { display: block; font-size: 12px; color: var(--muted); font-weight: 800; }
+#hero strong { font-size: 17px; }
+#show-reach { color: var(--muted); background: var(--soft); }
+#show-reach[aria-pressed=true] { color: var(--accent); background: #263f54; }
+#heroes { gap: 12px; }
+#hero-choices { display: grid; gap: 6px; }
+[data-hero] { min-height: 60px; padding: 6px 10px; gap: 10px; text-align: left; }
+[data-hero] span { flex: 1; }
+[data-hero] strong { color: var(--accent); }
+[data-hero][aria-pressed=true] { color: var(--accent); background: #263f54; }
+@container (max-width: 188px) {
+  #hero { gap: 4px; }
+  #hero small { font-size: 11px; }
+  #hero strong { font-size: 15px; }
+}
+@container (max-width: 165px) {
+  #hero svg { display: none; }
+}
+@container (max-width: 159px) {
+  #hero { padding: 0; }
+  #hero span { flex: none; }
+  #hero small { display: none; }
+}
+@container (max-width: 141px) {
+  #hero span { display: none; }
+}
 #third-person { padding-inline: 10px; font-size: 15px; white-space: nowrap; background: var(--soft); }
 #third-person[aria-pressed="true"] { background: var(--lime); color: var(--navy); box-shadow: none; }
 .elevation {
@@ -359,17 +407,6 @@ dialog i { width: 32px; height: 16px; border-radius: 6px; background: #83df60; b
   .lighting > svg { display: none; }
   .lighting { gap: 4px; font-size: 14px; }
 }
-@media (min-width: 540px) and (max-width: 690px) and (orientation: landscape) {
-  .history { bottom: var(--edge); top: auto; }
-  .lighting {
-    left: calc(var(--safe-left, 0px) + var(--edge));
-    width: calc(var(--free, 100%) - 2 * var(--edge) - var(--safe-left, 0px));
-  }
-}
-@media (min-width: 540px) and (max-width: 730px) and (orientation: landscape), (max-width: 310px) {
-  #third-person { width: 44px; font-size: 0; gap: 0; }
-  #third-person span { position: absolute; clip-path: inset(50%); }
-}
 @media (max-width: 1024px) and (orientation: portrait), (max-width: 600px), (max-height: 540px) {
   .panel {
     display: grid;
@@ -463,6 +500,33 @@ dialog i { width: 32px; height: 16px; border-radius: 6px; background: #83df60; b
   max-width: min(calc(100% - 28px),340px);
 }
 
+/* Keep the hero selector in the same rows as the camera or time controls. */
+@media (max-width: 1100px), (max-height: 540px) {
+  #third-person { width: 44px; gap: 0; }
+  #third-person span { position: absolute; clip-path: inset(50%); }
+  .reach {
+    top: auto;
+    left: auto;
+    right: calc(100% - var(--free, 100%) + var(--edge));
+    bottom: calc(var(--safe-bottom, 0px) + var(--edge));
+    width: min(214px, var(--free, 100%) - 2 * var(--edge) - var(--safe-left, 0px) - 192px);
+  }
+}
+@media (max-width: 740px), (max-height: 540px), (max-width: 1024px) and (orientation: portrait) {
+  .reach {
+    left: calc(var(--safe-left, 0px) + var(--edge));
+    bottom: var(--edge);
+    right: auto;
+  }
+}
+@media (min-width: 540px) and (max-width: 730px) and (orientation: landscape) {
+  .history { top: auto; bottom: var(--edge); }
+  .reach { top: var(--edge); bottom: auto; width: 94px; }
+  .lighting {
+    left: calc(var(--safe-left, 0px) + var(--edge) + 100px);
+    width: calc(var(--free, 100%) - 2 * var(--edge) - var(--safe-left, 0px) - 100px);
+  }
+}
 /* Direct manipulation in the preview. Each arrow has a 44px hit target. */
 .elevation { gap: 3px; }
 .elevation button {

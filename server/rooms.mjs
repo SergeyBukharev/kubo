@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
-import { TICK, clearWeb, createPlayer, resetPlayer, respawn, sameWebPoint, stepPlayer } from '../public/physics.js';
+import { TICK, clearAbility, createPlayer, resetPlayer, respawn, sameWebPoint, stepPlayer } from '../public/physics.js';
 import { playableLevel } from '../public/levels.js';
 import { resetParkour } from '../public/parkour.js';
 
 const CAPACITY = 8;
 const SKINS = new Set(['cat', 'human', 'rabbit', 'spider']);
 const idle = seq => ({ x: 0, z: 0, jump: false, held: false, presses: 0, seq,
-  web: false, webDown: false, pressAim: null, aim: 0 });
+  ability: false, web: false, webDown: false, pressAim: null, aim: 0 });
 
 function canUpgrade(req) {
   if (req.url !== '/ws') return false;
@@ -46,16 +46,12 @@ function control(ws, member, level, data) {
   if (data.type === 'skin') {
     if (level.training) {
       if (!['dash','spider'].includes(data.skin) || data.skin===player.skin) return;
-      member.input = idle(input.seq);
       resetParkour(player.state);
-      clearWeb(player.state);
     } else if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
+    if (player.skin === data.skin) return;
     player.skin = data.skin;
-    if (!level.training && player.skin !== 'spider') {
-      input.webDown = false;
-      input.pressAim = null;
-      clearWeb(player.state);
-    }
+    member.input = idle(input.seq);
+    clearAbility(player.state);
     return;
   }
   if (data.type === 'pause') {
@@ -63,7 +59,7 @@ function control(ws, member, level, data) {
     if (player.state.paused !== data.paused) {
       member.input = idle(input.seq);
       player.state.paused = data.paused;
-      clearWeb(player.state);
+      clearAbility(player.state);
     }
     return;
   }
@@ -73,9 +69,9 @@ function control(ws, member, level, data) {
     else respawn(player.state, level);
     return;
   }
-  const { x, z, jump = false, web = false, aim = player.state.yaw, seq = input.seq } = data;
+  const { x, z, jump = false, web = false, ability = false, aim = player.state.yaw, seq = input.seq } = data;
   if (data.type !== 'input' || !Number.isFinite(x) || !Number.isFinite(z) ||
-      typeof web !== 'boolean' || !Number.isFinite(aim) ||
+      typeof ability !== 'boolean' || typeof web !== 'boolean' || !Number.isFinite(aim) ||
       typeof jump !== 'boolean' || !Number.isSafeInteger(seq) || seq < 0) {
     return reject(ws, 'Некорректная команда.');
   }
@@ -84,7 +80,8 @@ function control(ws, member, level, data) {
   input.x = Math.max(-1, Math.min(1, x));
   input.z = Math.max(-1, Math.min(1, z));
   // Preserve both presses if a double tap arrives between physics steps.
-  if (jump && !input.held) input.presses = Math.min(2, input.presses + 1);
+  input.ability = ability;
+  if (jump && !input.held) input.presses = Math.min(player.skin === 'rabbit' ? 3 : 2, input.presses + 1);
   input.held = jump;
   // Remember the original aim even if a short tap ends before the next tick.
   input.aim = aim;
@@ -197,7 +194,7 @@ export function attachRooms(http, getLevel, verify) {
           const { player, input } = member;
           if (now - member.lastInput > 1000) {
             input.x = input.z = 0;
-            input.webDown = false;
+            input.webDown = input.ability = false;
           }
           // A release tick separates two queued impulses for the shared physics.
           input.jump = input.presses > 0 && !player.state.jumpHeld;

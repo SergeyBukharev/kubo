@@ -403,6 +403,37 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   return { geometry, tints };
 }
 
+// Folded fabric panels and the two suspension straps share one draw call.
+function makeGlider() {
+  const vertices=[],colors=[];
+  function face(a,b,c,color) {
+    vertices.push(...a,...b,...c);
+    const rgb=new THREE.Color(color).toArray();
+    colors.push(...rgb,...rgb,...rgb);
+  }
+  for(const s of [-1,1]) {
+    const nose=[0,2.24,-1.04], center=[0,2.33,.56];
+    const tip=[2.05*s,1.89,.91], rib=[1.23*s,2.16,.55];
+    const flare=[.73*s,2.19,.66], stripe=[1.65*s,2.04,.74];
+    face(nose,center,flare,'#ff653b');
+    face(nose,flare,rib,'#ffc23f');
+    face(nose,rib,stripe,'#fff1c0');
+    face(nose,stripe,tip,'#00bcbc');
+    const hand=[.64*s,1.02,0], grip=[.68*s,1.02,0];
+    for(const [x,y,z] of [[s*.68,2.19,-.32],rib]) {
+      const a=[x,y,z],b=[x+.035*s,y,z];
+      face(hand,grip,a,carbon);
+      face(a,b,grip,carbon);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const wing=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  wing.name='glider';
+  return wing;
+}
+
 // Keep CPU data only. Each player owns their GPU buffers and can leave independently.
 const templates = new Map();
 export function createRunner(colorIndex = 0, skin = 'cat') {
@@ -428,12 +459,18 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   root.add(mesh);
 
   let clock = 0, phase = 0, speed = 0, air = 0, cheer = 0, cast = 0, hang = 0;
-  let bank = 0;
+  let bank = 0, wing;
   let onGround = true, leading = 1, landing = 1;
 
   function animate(dt, state) {
     const { vx = 0, vy = 0, vz = 0, grounded = true, finished = false } = state;
     const riding = dash && state.wallRun;
+    const flying = skin==='human' && state.gliding && !grounded;
+    if(flying && !wing){
+      wing=makeGlider();
+      root.add(wing);
+    }
+    if(wing)wing.visible=!!flying;
     if (dash) {
       // World normal projected onto the runner's right axis. The head stays
       // more upright than the hips so the stance remains legible through turns.
@@ -501,7 +538,13 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       shoulder.rotation.z = s * (.215 + run * .1 + impact * .49 + air * (1.03 - rise * .28)
         + cheer * (1.92 + celebration * .18) + idle * .26 + wave * .69);
       elbow.rotation.x = .25 + run * .94 * (1-air) + .22 * air + .46 * cheer + idle * (.78 + tap * .32);
-      if (dash) {
+      if (flying) {
+        shoulder.rotation.set(0,0,s*2.31);
+        elbow.rotation.x=0;
+        thigh.rotation.x=-.51;
+        shin.rotation.x=-.43;
+        foot.rotation.x=-.13;
+      } else if (dash) {
         const brace = Math.max(0,-bank*s);
         shoulder.rotation.x = lerp(shoulder.rotation.x, .51 + .21*forward, brace);
         shoulder.rotation.z = lerp(shoulder.rotation.z, s*.38, brace);
@@ -541,6 +584,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     } else if (spider) {
       tail.rotation.set(.09*breathe + .15*air, .14*stride*run, .13*celebration*cheer);
     } else if (skin === 'human') {
+      if(flying)chest.rotation.set(-.1,0,0);
       tail.rotation.copy(chest.rotation);
       tail.position.y = .067 + run*.021*sin(phase*2-.4);
     } else {
@@ -556,6 +600,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
 
   function dispose() {
     root.removeFromParent();
+    if(wing){wing.geometry.dispose();wing.material.dispose();}
     mesh.skeleton.dispose();
     mesh.material.dispose();
     mesh.geometry.dispose();

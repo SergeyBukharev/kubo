@@ -55,7 +55,8 @@ test('A nearer platform occludes the farther one, even when it cannot be used',(
   const blocked=shot(...xy,16,{...player,ground:1})
   assert.equal(blocked.point.i,1)
   assert.equal(blocked.valid,false)
-  assert.equal(shot(...xy,0,{...player,z:16}).valid,false)
+  assert.equal(shot(...xy,0,{...player,z:16}).valid,true)
+  assert.equal(shot(...xy,0,{...player,z:26}).valid,false)
 })
 
 test('Touch assists a near miss at the edge without snapping a direct hit or selecting a distant pad',()=>{
@@ -68,7 +69,7 @@ test('Touch assists a near miss at the edge without snapping a direct hit or sel
   assert.deepEqual(shot(...precise,14),shot(...precise))
   assert.equal(shot(x+16,y,10).point.i,1)
   assert.equal(shot(...pixel(-2.5,0,-7),10),null)
-  assert.equal(shot(x+4,y,14,{...player,z:16}),null)
+  assert.equal(shot(x+4,y,14,{...player,z:26}),null)
 })
 
 test('The nearest edge wins in a narrow gap even when another island is to the right',()=>{

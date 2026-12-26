@@ -15,7 +15,7 @@ function advance(p,input,n=1,skin='spider') {
 test('Training web reaches 28 m and matches walls and raised surfaces, never the floor or interior',()=>{
   const p=createPlayer(training)
   assert.equal(physics.webRange(training),28)
-  assert.equal(physics.webRange(levels[0]),14)
+  assert.equal(physics.webRange(levels[0]),28)
   for(const point of [wall,deck,{i:2,x:-1.7,y:7,z:-15},{i:3,x:0,y:1,z:-22},{i:2,x:-1.7,y:0,z:-2}])
     assert.equal(canAttach(p,training,point),true,JSON.stringify(point))
   const edge={i:3,x:0,y:1.5,z:-Math.sqrt(28**2-.5**2)}

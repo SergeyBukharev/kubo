@@ -41,7 +41,7 @@ const center=async(page,sel,id)=>{
 }
 async function layout(page){
   const broken=await page.evaluate(()=>{
-    const nodes=['course','refresh','party','menu','profile','editor','recenter','leap','stick','web'].map(id=>document.getElementById(id)).concat(document.querySelector('.stats'))
+    const nodes=['course','refresh','party','menu','profile','editor','recenter','leap','stick','web','ability'].map(id=>document.getElementById(id)).concat(document.querySelector('.stats'))
     const rects=nodes.map(node=>({name:node.id||'stats',rect:node.getBoundingClientRect()})).filter(({rect:r})=>r.width>0)
     const bad=[]
     const jump=document.querySelector('#leap').getBoundingClientRect()

@@ -6,6 +6,31 @@ import {levels} from '../public/levels.js'
 import {training} from '../public/training.js'
 import {createPlayer} from '../public/physics.js'
 
+test('Fast flights widen the framing, respect manual zoom and cap sideways anticipation',()=>{
+  const camera=new PerspectiveCamera()
+  const follow=chaseCamera(camera,[])
+  const p={...createPlayer(levels[0]),started:true}
+  follow(5,p,0,0)
+  const start=camera.position.z
+  Object.assign(p,{grounded:false,gliding:true,vx:21})
+  follow(.016,p,0,0)
+  assert.ok(Math.abs(camera.position.z-start)<.3)
+  follow(5,p,0,0)
+  assert.ok(camera.position.z>start+1)
+  assert.ok(camera.position.x>0&&camera.position.x<1.6)
+  follow(5,p,0,0,-20)
+  assert.ok(camera.position.z>2&&camera.position.z<start)
+  follow(5,p,0,0,100)
+  assert.ok(camera.position.z<12)
+})
+
+test('Close ledges behind the head cannot swallow the camera at speed',()=>{
+  const camera=new PerspectiveCamera()
+  const follow=chaseCamera(camera,[{x:0,y:2.5,z:2,w:4,d:2}])
+  follow(5,{...createPlayer(levels[0]),started:true,vz:10},0,0)
+  assert.ok(camera.position.z<1&&camera.position.y>2)
+})
+
 test('Training camera stays in the gym and pulls clear of tall walls and the ceiling',()=>{
   const camera=new PerspectiveCamera(60,1.5)
   const follow=chaseCamera(camera,training.platforms,training.bounds)

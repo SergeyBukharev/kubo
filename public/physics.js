@@ -5,30 +5,61 @@ export const SPEED = 7
 const GRAVITY = 24
 const JUMP = 10.3
 const SPRING = 16
+const GLIDE_FALL = 2.2
+export const SLOW_RATE = .45
 const FOOT_RADIUS = .20
-export const WEB_RANGE = 14
-export const webRange = level => level.training ? 28 : WEB_RANGE
+export const WEB_RANGE = 28
+export const webRange = () => WEB_RANGE
 export const WEB_DROP = 2.65
 const WEB_SPEED = 13
 
 // Same semi-implicit integration as stepPlayer. Estimate from the lip of a
 // platform at full speed without coyote time, a second jump or foot overlap.
 export function jumpReach(rise,spring=false) {
-  let vy=spring?SPRING:JUMP, y=0
-  for(let tick=1;vy>=-25;tick++){
+  return flightReach(rise,spring,1,false)
+}
+
+export function abilityReach(skin,rise=0,spring=false) {
+  if(skin==='spider')return Math.abs(rise)<=WEB_RANGE ? Math.sqrt(WEB_RANGE**2-rise**2) : null
+  return flightReach(rise,spring,skin==='rabbit'?3:2,skin==='human')
+}
+
+function fall(vy,dt,glide) {
+  const next=vy-GRAVITY*dt
+  return glide ? Math.max(-GLIDE_FALL,next) : next
+}
+
+// Each jump's successive vertical steps only decrease. To find the highest
+// attainable Y at each total flight time, give the next tick to whichever
+// arc still has the largest vertical step. This also handles a boosted start.
+function flightReach(rise,spring,jumps,glide) {
+  if(!Number.isFinite(rise))return null
+  const speeds=Array(jumps).fill(JUMP)
+  if(spring)speeds[0]=SPRING
+  let y=0
+  for(let tick=1;;tick++){
+    let i=0
+    for(let j=1;j<jumps;j++)if(speeds[j]>speeds[i])i=j
+    if(speeds[i]<-25)return null
     const last=y
-    vy-=GRAVITY*TICK
+    const vy=speeds[i]=fall(speeds[i],TICK,glide)
     y+=vy*TICK
     if(vy<=0&&y<=rise)return last>=rise ? tick*TICK*SPEED : null
+    if(glide && vy===-GLIDE_FALL)return (tick+Math.ceil((y-rise)/(GLIDE_FALL*TICK)))*TICK*SPEED
   }
-  return null
+}
+
+export function jumpsLeft(p,skin='cat') {
+  const launch=p.grounded || p.wallRun || p.grace>0 || p.webTarget>=0
+  return Number(launch)+Number(!p.airJumpUsed)+Number(skin==='rabbit' && !p.thirdJumpUsed)
 }
 
 export function createPlayer(level) {
   const {x, y, z} = level.platforms[0]
   const p={x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
     coins:[],elapsed:0,started:false,finished:false,falls:0,buffer:0,grace:0,
-    jumpHeld:false,airJumpUsed:false,paused:false,webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
+    jumpHeld:false,airJumpUsed:false,thirdJumpUsed:false,paused:false,slow:false,gliding:false,
+    webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
   if(level.training)resetParkour(p)
   return p
 }
@@ -41,8 +72,8 @@ export function respawn(player, level) {
   const ground = player.checkpoint
   const {x,y,z} = level.platforms[ground]
   Object.assign(player,{x,y,z,vx:0,vy:0,vz:0,yaw:0,ground,grounded:true,grace:0,buffer:0,
-    finished:false,jumpHeld:false,airJumpUsed:false,paused:false})
-  clearWeb(player)
+    finished:false,jumpHeld:false,airJumpUsed:false,thirdJumpUsed:false,paused:false})
+  clearAbility(player)
   if(level.training)resetParkour(player)
   else player.falls++
 }
@@ -62,6 +93,11 @@ export function clearWeb(p) {
   p.webPoint=null
   p.webLast=undefined
   p.webHeld=p.webGlide=false
+}
+
+export function clearAbility(p) {
+  clearWeb(p)
+  p.slow=p.gliding=false
 }
 
 function validPoint(point) {
@@ -104,7 +140,7 @@ export function canAttach(p,level,point) {
     const radius=Math.min(.52,Math.min(b.w,b.d)*.16)
     return Math.abs(point.x-b.x)+Math.abs(point.z-b.z)+Math.abs(h-.15)/1.45<=radius+.01
   }
-  return h>=(b.type==='start' ? -6.81 : -3.36) && h<=(b.type==='spring' ? .26 : .1)
+  return h>=(b.type==='start'||b.type==='island' ? -6.81 : -3.36) && h<=(b.type==='spring' ? .26 : .1)
 }
 
 export function sameWebPoint(a,b) {
@@ -178,12 +214,20 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     }
     resetParkour(p)
   }
-  const x = Number.isFinite(input.x) ? input.x : 0
-  const z = Number.isFinite(input.z) ? input.z : 0
-  const length = Math.hypot(x,z)
+  let x = Number.isFinite(input.x) ? input.x : 0
+  let z = Number.isFinite(input.z) ? input.z : 0
+  let length = Math.hypot(x,z)
   const press=input.jump && !p.jumpHeld
+  p.slow=skin==='cat' && input.ability===true
+  p.gliding=skin==='human' && input.ability===true && (!p.grounded || !!press || p.buffer>0)
+  if(p.gliding && length<.01) {
+    x=-Math.sin(p.yaw)
+    z=-Math.cos(p.yaw)
+    length=1
+  }
   const aim=Number.isFinite(input.aim) ? input.aim : p.yaw
   const web=skin==='spider' && input.web===true
+  const released=!web && p.webTarget>=0
   const cast=web && (!p.webHeld || !sameWebPoint(input.point,p.webLast))
   const kick=skin==='spider' && p.webTarget>=0 && press
   p.webHeld=web
@@ -200,17 +244,24 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   if (skin!=='spider') p.webGlide=false
   if (!p.started && (length>.01 || input.jump || p.webTarget>=0)) p.started=true
   if (p.started) p.elapsed+=dt
+  if (p.slow) dt*=SLOW_RATE
 
   const platforms = level.platforms
   const surface = platforms[p.ground]
-  const accel = p.webGlide && length<.01 ? 5 : !p.grounded ? 27 : surface?.type==='ice' ? 12 : 55
-  const speed = SPEED / Math.max(1,length)
-  const dx = x*speed - p.vx
-  const dz = z*speed - p.vz
-  const factor = Math.min(1,accel*dt / (Math.hypot(dx,dz)||1))
-  p.vx += dx*factor
-  p.vz += dz*factor
-  if (length>.01) p.yaw=Math.atan2(-x,-z)
+  // Detach without an impulse or braking. In free flight only deliberate
+  // steering can bend the inherited velocity, and gravity still applies.
+  const coasting=p.webGlide && !web
+  if (!coasting || (!released && length>.01)) {
+    // A jump off a held thread retains its shorter, deliberately braked arc.
+    const accel = coasting ? 12 : p.webGlide && length<.01 ? 5 : !p.grounded ? 27 : surface?.type==='ice' ? 12 : 55
+    const speed = (coasting ? Math.max(SPEED,Math.hypot(p.vx,p.vz)) : SPEED) / Math.max(1,length)
+    const dx = x*speed - p.vx
+    const dz = z*speed - p.vz
+    const factor = Math.min(1,accel*dt / (Math.hypot(dx,dz)||1))
+    p.vx += dx*factor
+    p.vz += dz*factor
+    if (length>.01) p.yaw=Math.atan2(-x,-z)
+  }
   p.jumpHeld=!!input.jump
   p.buffer=press ? .145 : Math.max(0,p.buffer-dt)
   p.grace=p.grounded ? .115 : Math.max(0,p.grace-dt)
@@ -220,8 +271,9 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     p.vz=-Math.cos(p.yaw)*SPEED
     p.vy=Math.max(JUMP,p.vy)
     p.buffer=p.grace=0
-  } else if (p.buffer>0 && (p.grace>0 || !p.airJumpUsed)) {
+  } else if (p.buffer>0 && jumpsLeft(p,skin)>0 && p.webTarget<0) {
     // Coyote time still counts as a ground jump. Preserve an early spring boost.
+    p.thirdJumpUsed=p.grace<=0 && p.airJumpUsed
     p.airJumpUsed=p.grace<=0
     p.vy=p.airJumpUsed ? Math.max(JUMP,p.vy+1) : JUMP
     p.buffer=0
@@ -231,9 +283,9 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   const oldY=p.y
   if(p.webTarget>=0) {
     p.webGlide=true
-    p.grace=0
+    p.buffer=p.grace=0
     pullWeb(p,platforms[p.webTarget],cast,dt)
-  } else p.vy-=GRAVITY*dt
+  } else p.vy=fall(p.vy,dt,p.gliding)
   if(level.training) {
     // Reuse the spider's full flight controls with the hall's solid walls.
     moveInTraining(p,level,dt,x,z,GRAVITY)
@@ -265,7 +317,8 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     p.webTarget=-1
     p.webPoint=null
     p.webGlide=false
-    p.airJumpUsed=false
+    p.gliding=false
+    p.airJumpUsed=p.thirdJumpUsed=false
     p.grounded=true
     p.y=floor
     p.vy=0

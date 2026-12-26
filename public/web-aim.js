@@ -5,6 +5,14 @@ export function webAim(scene,canvas,button){
   const mark=document.getElementById('reticle')
   const info=mark.querySelector('span')
   let cursor=null,drag=null,locked=null,keyShot=false,keyPoint,attached=false
+  let click=null
+  function press(x,y){
+    locked=null
+    shoot(x,y)
+    // Retain even a very short click for one simulation tick.
+    click=locked
+  }
+  function release(){locked=null}
   function hide(){
     cursor=null
     mark.hidden=true
@@ -90,10 +98,10 @@ export function webAim(scene,canvas,button){
     keyShot=true
   }
   function read(input,held,willStep){
-    input.web=!!locked||keyShot||held&&keyPoint!==null
-    if(locked)input.point=locked
+    input.web=!!(locked||click)||keyShot||held&&keyPoint!==null
+    if(locked||click)input.point=locked||click
     else if(input.web&&keyPoint!==undefined)input.point=keyPoint
-    if(willStep)keyShot=false
+    if(willStep){keyShot=false;click=null}
   }
   function sync(p,stepped){
     attached=p.webTarget>=0
@@ -101,11 +109,11 @@ export function webAim(scene,canvas,button){
     button.classList.toggle('attached',attached)
   }
   function clear(){
-    drag=locked=null
+    drag=locked=click=null
     keyShot=attached=false
     keyPoint=undefined
     button.classList.remove('held','attached')
     hide()
   }
-  return {hover,hide,preview,shoot,begin,move,end,keyboard,read,sync,clear,get dragging(){return !!drag}}
+  return {hover,hide,preview,press,release,shoot,begin,move,end,keyboard,read,sync,clear,get dragging(){return !!drag}}
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {paletteShader} from './retro.js'
 
-const crossing=1600, duration=2400
+const crossing=2800, duration=4000
 const vertexShader=`
 varying vec2 vUv;
 void main(){
@@ -17,11 +17,9 @@ uniform float corner,front,band,energy;
 ${paletteShader}
 vec3 sampleWave(){
   if(front<0.)return texture2D(frame,vUv).rgb;
-  // Quantize the wave independently of the HUD and the game's base raster.
-  // One moving tile covers three by three native pixels of the small target.
-  vec2 tile=3.*viewport/vec2(textureSize(frame,0));
-  vec2 pos=(floor(vUv*viewport/tile)+.5)*tile;
-  vec2 p=pos-center;
+  // Only displaced samples interpolate. Undistorted texel centers retain
+  // the game's original pixel grid and RGB555 palette.
+  vec2 p=vUv*viewport-center;
   vec2 n=p-clamp(p,-core,core);
   float r=length(n);
   n/=max(r,.001);
@@ -32,12 +30,11 @@ vec3 sampleWave(){
   float ahead=1.-smoothstep(front,front+max(1.,front*.65),d);
   float pulse=energy*ahead*smoothstep(0.,8.,d)*(1.-smoothstep(0.,1.,abs(phase)));
   if(pulse<.01)return texture2D(frame,vUv).rgb;
-  float shift=sin(phase*8.)*pulse*band*.061;
-  vec2 offset=floor(n*shift/tile+.5)*tile;
-  vec3 color=texture2D(frame,(pos-offset)/viewport).rgb;
+  float shift=sin(phase*8.)*pulse*band*.037;
+  vec3 color=texture2D(frame,vUv-n*shift/viewport).rgb;
   color=mix(texture2D(frame,vUv).rgb,color,smoothstep(.0,.28,pulse));
-  float crest=floor(5.*(1.-smoothstep(0.,.19,abs(phase))))*.2;
-  return mix(color,vec3(.82,1.,1.),pulse*crest*.23);
+  float crest=1.-smoothstep(0.,.19,abs(phase));
+  return mix(color,vec3(.82,1.,1.),pulse*crest*.16);
 }
 void main(){
   vec3 color=sRGBTransferOETF(vec4(sampleWave(),1.)).rgb;
@@ -50,7 +47,7 @@ export function createShockwave(renderer,motion=matchMedia('(prefers-reduced-mot
   // conversion sample it in the same pass, even while the camera moves.
   const target=new T.WebGLRenderTarget(1,1,{
     colorSpace:T.SRGBColorSpace,generateMipmaps:false,
-    magFilter:T.NearestFilter,minFilter:T.NearestFilter
+    magFilter:T.LinearFilter,minFilter:T.LinearFilter
   })
   const viewport=new T.Vector2(),center=new T.Vector2(),core=new T.Vector2()
   const uniforms={
