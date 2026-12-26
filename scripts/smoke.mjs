@@ -60,6 +60,28 @@ try{
   const desktop=await open('/?level=1&room=RACE')
   const a=desktop.page
   await layout(a)
+  const screen=await a.evaluate(async()=>{
+    const canvas=document.querySelector('#view')
+    const gl=canvas.getContext('webgl2')
+    const {width,height}=canvas
+    const pixels=new Uint8Array(width*height*4)
+    // Inspect before the compositor clears a non-preserved drawing buffer.
+    for(let frame=0;frame<12;frame++){
+      await new Promise(requestAnimationFrame)
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      if(pixels[0]+pixels[1]+pixels[2]>0)break
+    }
+    const codes=new Set(pixels)
+    return {width,height,aa:gl.getContextAttributes().antialias,
+      filter:getComputedStyle(canvas).imageRendering,codes:[...codes]}
+  })
+  assert.equal(screen.aa,false)
+  assert.equal(screen.filter,'pixelated')
+  assert.deepEqual([screen.width,screen.height],[414,240])
+  assert.ok(screen.codes.length>12,'Blank game screen')
+  const rgb5=Array.from({length:32},(_,i)=>Math.round(i*255/31))
+  assert.ok(screen.codes.every(value=>rgb5.includes(value)),'Unexpected colour outside RGB555')
+  console.log('WebGL framebuffer, pixelated scaling and RGB555 palette OK')
   await a.screenshot({path:'qa/run.png',scale:'css'})
   const mobile=await open('/?level=1&room=RACE',true)
   const b=mobile.page

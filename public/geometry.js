@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Build the low-poly scenery into batches. Transform primitive templates once, at load time.
-const box=new T.BoxGeometry(), sphere=new T.DodecahedronGeometry(1,0)
+const box=new T.BoxGeometry(), sphere=new T.IcosahedronGeometry(1,0)
 const primitives=new Map()
 const cache=(key,fn)=>{
   if(!primitives.has(key)) primitives.set(key, fn())
@@ -36,7 +36,7 @@ export class Batch {
   ball(tint,x,y,z,w,h=w,d=w,rz=0,ry=0){
     this.add(sphere,tint,x,y,z,w,h,d,rz,ry)
   }
-  cyl(tint,x,y,z,top,bottom,height,sides=8,rz=0,ry=0,rx=0){
+  cyl(tint,x,y,z,top,bottom,height,sides=6,rz=0,ry=0,rx=0){
     const ratio=bottom>0?top/bottom:1
     this.add(cache('column'+ratio+'n'+sides,()=>new T.CylinderGeometry(ratio,1,1,sides)),tint,x,y,z,bottom,height,bottom,rz,ry,rx)
   }
@@ -46,10 +46,12 @@ export class Batch {
     const vertices=[[-a+c,-b],[-a,-b+c],[-a,b-c],[-a+c,b],[a-c,b],[a,b-c],[a,-b+c],[a-c,-b]]
     const high=vertices.map(([u,v])=>[x+u,y,z+v])
     const low=vertices.map(([u,v])=>[x+u*ratio,y-h,z+v*ratio])
+    for(let i=1;i<7;i++){
+      this.triangle(high[0],high[i],high[i+1],top)
+      this.triangle(low[0],low[i+1],low[i],side)
+    }
     for(let i=0;i<8;i++){
       const j=(i+1)%8
-      this.triangle([x,y,z],high[i],high[j],top)
-      this.triangle([x,y-h,z],low[j],low[i],side)
       this.quad(high[j],high[i],low[i],low[j],side)
     }
   }

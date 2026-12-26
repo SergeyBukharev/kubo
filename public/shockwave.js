@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {paletteShader} from './retro.js'
 
 const duration=760
 const vertexShader=`
@@ -13,7 +14,9 @@ varying vec2 vUv;
 uniform sampler2D frame;
 uniform vec2 viewport,center,core;
 uniform float corner,front,band,energy;
-void main(){
+${paletteShader}
+vec3 sampleWave(){
+  if(front<0.)return texture2D(frame,vUv).rgb;
   // Distance and outward normal from the rounded popup in CSS pixels.
   vec2 p=vUv*viewport-center;
   vec2 n=p-clamp(p,-core,core);
@@ -23,20 +26,27 @@ void main(){
   float phase=(d-front)/band;
   float pulse=energy*smoothstep(0.,5.,d)*(1.-smoothstep(.0,1.,abs(phase)));
   float shift=sin(phase*5.2)*pulse*band*.27;
-  // The framebuffer is already display encoded. A second sRGB conversion
-  // here would brighten the entire scene, even outside the moving crest.
-  vec4 color=texture2D(frame,vUv-n*shift/viewport);
+  vec3 color=texture2D(frame,vUv-n*shift/viewport).rgb;
   float crest=1.-smoothstep(0.,.19,abs(phase));
-  color.rgb=mix(color.rgb,vec3(1.),pulse*crest*.18);
-  gl_FragColor=color;
+  return mix(color,vec3(1.),pulse*crest*.18);
+}
+void main(){
+  vec3 color=sRGBTransferOETF(vec4(sampleWave(),1.)).rgb;
+  gl_FragColor=vec4(rgb555(color),1.);
 }`
 
 export function createShockwave(renderer,motion=matchMedia('(prefers-reduced-motion: reduce)')){
   const pass=new T.Scene()
+  // Draw straight into one small target. Both the wave and the colour
+  // conversion sample it in the same pass, even while the camera moves.
+  const target=new T.WebGLRenderTarget(1,1,{
+    colorSpace:T.SRGBColorSpace,generateMipmaps:false,
+    magFilter:T.NearestFilter,minFilter:T.NearestFilter
+  })
   const viewport=new T.Vector2(),center=new T.Vector2(),core=new T.Vector2()
   const uniforms={
-    viewport:{value:viewport},center:{value:center},core:{value:core},frame:{value:null},
-    corner:{value:0},front:{value:0},band:{value:0},energy:{value:0}
+    viewport:{value:viewport},center:{value:center},core:{value:core},frame:{value:target.texture},
+    corner:{value:0},front:{value:-1},band:{value:1},energy:{value:0},grainFrame:{value:0}
   }
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false
@@ -63,25 +73,20 @@ export function createShockwave(renderer,motion=matchMedia('(prefers-reduced-mot
     start=performance.now()
   }
   function render(scene,camera){
-    renderer.render(scene,camera)
-    if(start===null)return
-    const progress=(performance.now()-start)/duration
-    const frame=uniforms.frame
-    if(progress>=1||motion.matches){
-      start=null
-      frame.value?.dispose()
-      frame.value=null
-      return
-    }
     const {width,height}=renderer.domElement
-    if(frame.value?.image.width!==width||frame.value.image.height!==height){
-      frame.value?.dispose()
-      frame.value=new T.FramebufferTexture(width,height)
-      frame.value.minFilter=frame.value.magFilter=T.LinearFilter
+    target.setSize(width,height)
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(null)
+    const now=performance.now()
+    uniforms.grainFrame.value=motion.matches?0:Math.floor(now/100)%64
+    if(start!==null&&(now-start>=duration||motion.matches))start=null
+    if(start===null)uniforms.front.value=-1
+    else{
+      const progress=(now-start)/duration
+      uniforms.front.value=reach*progress*(1.35-.35*progress)
+      uniforms.energy.value=1-.43*progress
     }
-    uniforms.front.value=reach*progress*(1.35-.35*progress)
-    uniforms.energy.value=1-.43*progress
-    renderer.copyFramebufferToTexture(frame.value)
     renderer.render(pass,camera)
   }
   return {trigger,render,get active(){return start!==null}}

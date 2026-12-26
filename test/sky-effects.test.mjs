@@ -5,14 +5,15 @@ import {levels} from '../public/levels.js'
 import {buildWorld} from '../public/world.js'
 import {createDaylight} from '../public/daylight.js'
 import {createShockwave} from '../public/shockwave.js'
+import {rasterSize} from '../public/retro.js'
 
 function recorder(){
-  const draws=[],copies=[]
+  const draws=[],copies=[],targets=[]
   return {
-    draws,copies,
+    draws,copies,targets,
     domElement:{width:640,height:1280,getBoundingClientRect:()=>({left:20,top:30,width:320,height:640})},
     getDrawingBufferSize(size){return size.set(this.domElement.width,this.domElement.height)},
-    getRenderTarget(){return null},setRenderTarget(){},
+    getRenderTarget(){return null},setRenderTarget(target){targets.push(target)},
     getClearColor(){},getClearAlpha(){return 1},setClearColor(){},
     render(scene){draws.push(scene)},
     copyFramebufferToTexture(frame){copies.push(frame)}
@@ -63,7 +64,15 @@ test('sky follows an off-centre perspective camera in the editor',()=>{
   assert.ok(sample.distanceTo(ray)<1e-6)
 })
 
-test('wave starts at the popup, reaches all corners and stops copying frames',t=>{
+test('The game raster follows the aspect ratio, including portrait and wide phones',()=>{
+  assert.deepEqual(rasterSize(1280,960),[320,240])
+  assert.deepEqual(rasterSize(1280,720),[427,240])
+  assert.deepEqual(rasterSize(390,844),[240,519])
+  assert.deepEqual(rasterSize(1280,720,true),[640,360])
+  assert.deepEqual(rasterSize(0,0),[1,1])
+})
+
+test('One nearest-neighbour target handles the palette and wave without a framebuffer copy',t=>{
   const renderer=recorder(),scene=new T.Scene(),camera=new T.Camera()
   let time=50
   t.mock.method(performance,'now',()=>time)
@@ -72,23 +81,34 @@ test('wave starts at the popup, reaches all corners and stops copying frames',t=
   const popup={left:100,top:200,width:160,height:40}
   wave.render(scene,camera)
   assert.equal(renderer.copies.length,0)
+  const buffer=renderer.targets[0]
+  assert.equal(buffer.samples,0)
+  assert.equal(buffer.texture.magFilter,T.NearestFilter)
+  assert.equal(buffer.texture.minFilter,T.NearestFilter)
+  assert.equal(renderer.targets[1],null)
+  assert.equal(renderer.draws[0],scene)
   wave.trigger(popup)
   wave.render(scene,camera)
   const u=renderer.draws.at(-1).children[0].material.uniforms
   assert.deepEqual(u.center.value.toArray(),[160,450])
   assert.deepEqual(u.viewport.value.toArray(),[320,640])
   assert.equal(u.front.value,0)
-  assert.equal(renderer.copies[0].image.width,640)
+  assert.equal(u.frame.value,buffer.texture)
+  assert.equal(buffer.width,640)
   time+=710
   wave.render(scene,camera)
   assert.ok(u.front.value>=Math.hypot(160-60,450)-20)
   time+=400
   wave.render(scene,camera)
-  assert.equal(renderer.copies.length,2)
+  assert.equal(u.front.value,-1)
   assert.equal(wave.active,false)
   motion.matches=true
+  renderer.domElement.width=320
   wave.trigger(popup)
   wave.render(scene,camera)
-  assert.equal(renderer.copies.length,2)
-  assert.equal(renderer.draws.at(-1),scene)
+  assert.equal(renderer.copies.length,0)
+  assert.equal(renderer.draws.at(-2),scene)
+  assert.equal(renderer.targets.at(-2),buffer)
+  assert.equal(buffer.width,320)
+  assert.equal(u.front.value,-1)
 })

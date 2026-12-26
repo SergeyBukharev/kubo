@@ -5,19 +5,68 @@ import {hasCoin} from './physics.js'
 const pi=Math.PI
 const themes=[
   {grass:0x90db48,lip:0x54b633,
-    rock:0xae6f4a,dark:0x724551,soil:0xf5b264,shade:0x65c33e,tree:0x137d61,leaf:0x32b366,hill:0x5786ae},
+    rock:0xae6f4a,dark:0x724551,soil:0xf5b264,tree:0x137d61,leaf:0x32b366,hill:0x5786ae},
   {grass:0xe3f8ff,lip:0x80c2ef,
-    rock:0x7171bb,dark:0x484581,soil:0x9dedff,shade:0x93cdf6,tree:0x394e9d,leaf:0x569cee,hill:0x5557ad},
+    rock:0x7171bb,dark:0x484581,soil:0x9dedff,tree:0x394e9d,leaf:0x569cee,hill:0x5557ad},
   {grass:0xffbc59,lip:0xe2792e,
-    rock:0xc74d3d,dark:0x7d3749,soil:0xffda88,shade:0xf09741,tree:0x187d73,leaf:0x76c450,hill:0xb24f55},
+    rock:0xc74d3d,dark:0x7d3749,soil:0xffda88,tree:0x187d73,leaf:0x76c450,hill:0xb24f55},
 ]
+
+// A single tile of stepped patches and small chips for all the island palettes.
+function terrainTile(){
+  const size=64,r=random(842),data=new Uint8Array(size*size*4)
+  const paint=(x,y,tint)=>data.set(tint,4*((x+size)%size+(y%size)*size))
+  const light=[255,255,219,255],dark=[138,173,202,255]
+  for(let i=0;i<data.length;i+=4)data.set([235,240,232,255],i)
+  for(let i=0;i<110;i++){
+    const tint=r()<.5?[201,218,230,255]:[255,255,240,255]
+    const y=Math.floor(r()*size)
+    let x=Math.floor(r()*size)
+    for(let j=0;j<4;j++){
+      const width=2+Math.floor(r()*5)
+      for(let k=0;k<width;k++)paint(x+k,y+j,tint)
+      x+=r()<.5?-1:1
+    }
+  }
+  for(let i=0;i<100;i++){
+    const x=Math.floor(r()*size),y=Math.floor(r()*size)
+    paint(x,y,dark)
+    if(r()<.65)paint(x+1,y,dark)
+    paint(x+1,y+1,light)
+  }
+  const map=new T.DataTexture(data,size,size)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.magFilter=T.NearestFilter
+  map.minFilter=T.NearestMipmapNearestFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+const terrain=new T.MeshLambertMaterial({map:terrainTile(),vertexColors:true,flatShading:true})
+function islandMesh(batch){
+  const mesh=batch.mesh(terrain)
+  // Project along each face's dominant axis so steep cliffs get the same
+  // texel density as the ground. Coordinates are already in world space.
+  const {position,normal}=mesh.geometry.attributes
+  const uv=new T.BufferAttribute(new Float32Array(position.count*2),2)
+  const scale=10/terrain.map.image.width
+  for(let i=0;i<position.count;i++){
+    const nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i))
+    const top=ny>=nx&&ny>=nz
+    const u=top||nz>=nx?position.getX(i):position.getZ(i)
+    const v=top?position.getZ(i):position.getY(i)
+    uv.setXY(i,u*scale,v*scale)
+  }
+  mesh.geometry.setAttribute('uv',uv)
+  return mesh
+}
 
 function tree(b,x,y,z,h,p,theme) {
   b.cyl(0x814538,x,y+.24*h,z,.06*h,.085*h,.5*h,6)
   if(theme===2){
     for (let k=-1;k<=1;k++) {
       const l=k===0?.9:.46
-      b.cyl(k<0?p.leaf:p.tree,x+k*h*.17,y+h*(k===0?.45:.49),z,.07*h,.075*h,h*l,7)
+      b.cyl(k<0?p.leaf:p.tree,x+k*h*.17,y+h*(k===0?.45:.49),z,.07*h,.075*h,h*l,5)
       b.ball(p.leaf,x+k*h*.17,y+h*(k===0?.9:.72),z,h*.08)
     }
     b.box(p.tree,x,y+.31*h,z,.45*h,.11*h,.10*h)
@@ -25,7 +74,7 @@ function tree(b,x,y,z,h,p,theme) {
     return
   }
   for(let j=0;j<3;j++)
-    b.cyl(j===2&&theme===1?0xf6fdff:j===0?p.tree:p.leaf,x,y+h*(.46+j*.186),z,0,h*(.305-.048*j),h*.47,8,0,j*.38)
+    b.cyl(j===2&&theme===1?0xf6fdff:j===0?p.tree:p.leaf,x,y+h*(.46+j*.186),z,0,h*(.305-.048*j),h*.47,6,0,j*.38)
 }
 
 function land(b,x,y,z,w,d,p,theme,r,depth=1){
@@ -45,13 +94,13 @@ function land(b,x,y,z,w,d,p,theme,r,depth=1){
 }
 function mill(scene,b,x,y,z,p,scale,animations){
   const s=scale
-  b.cyl(0xffeed0,x,y+2*s,z,1.1*s,1.65*s,4*s,10)
-  b.cyl(0xab472d,x,y+4.15*s,z,1.5*s,1.5*s,.4*s,10)
-  b.cyl(0xf1523d,x,y+5.12*s,z,.14*s,1.66*s,1.7*s,10)
+  b.cyl(0xffeed0,x,y+2*s,z,1.1*s,1.65*s,4*s,8)
+  b.cyl(0xab472d,x,y+4.15*s,z,1.5*s,1.5*s,.4*s,8)
+  b.cyl(0xf1523d,x,y+5.12*s,z,.14*s,1.66*s,1.7*s,8)
   b.box(0x753831,x,y+.86*s,z+1.47*s,.9*s,1.75*s,.2*s)
   b.box(0x693742,x-.76*s,y+2.32*s,z+1*s,.46*s,.7*s,.25*s)
   const rotor=new Batch()
-  rotor.cyl(0x7b3b2a,0,0,.1,.32,.32,1.25,10,0,0,pi/2)
+  rotor.cyl(0x7b3b2a,0,0,.1,.32,.32,1.25,6,0,0,pi/2)
   rotor.ball(0xffb825,0,0,.75,.21)
   for(let i=0;i<4;i++) {
     const a=i*pi/2,u=-Math.sin(a),v=Math.cos(a)
@@ -67,13 +116,13 @@ function mill(scene,b,x,y,z,p,scale,animations){
 }
 function balloon(scene,x,y,z,s,c,animations) {
   const b=new Batch()
-  const rings=[[.31,-1.45],[.5,-1.06],[.84,-.55],[1,0],[.95,.45],[.67,.83],[.37,1.02],[0,1.07]]
-  for(let i=0;i<16;i++) {
-    const a=i*pi/8
+  const rings=[[.31,-1.45],[.84,-.55],[1,.15],[.74,.8],[.37,1.02],[0,1.07]]
+  for(let i=0;i<8;i++) {
+    const a=i*pi/4
     const v=([d,h],k)=>[Math.cos(k)*d,h,Math.sin(k)*d]
     for(let j=0;j<rings.length-1;j++){
-      const a2=a+pi/8
-      b.quad(v(rings[j],a),v(rings[j+1],a),v(rings[j+1],a2),v(rings[j],a2),i%4<2||j===0?c:0xffefcc)
+      const a2=a+pi/4
+      b.quad(v(rings[j],a),v(rings[j+1],a),v(rings[j+1],a2),v(rings[j],a2),i%2===0||j===0?c:0xffefcc)
     }
   }
   for(const k of [-1,1])b.box(0x5e3739,.18*k,-1.6,0,.027,.55,.027,-.18*k)
@@ -134,7 +183,7 @@ function landscape(scene,p,theme,level,animations){
     cloud(dx+(r()-.5)*16,base-6-r()*3,z,2.6+r()*1.2)
     for(let k=-1;k<=1;k+=2)cloud(dx+k*(9+r()*18),base-3-r()*4,z+6,1.7+r()*2)
   }
-  const bank=new T.InstancedMesh(new T.SphereGeometry(1,8,4),
+  const bank=new T.InstancedMesh(new T.SphereGeometry(1,6,4),
     new T.MeshLambertMaterial({color:0xd8e8ff,emissive:0x51669a}),puffs.length)
   puffs.forEach((matrix,i)=>bank.setMatrixAt(i,matrix))
   animations.push(t=>bank.position.x=3*Math.sin(t*.052))
@@ -149,7 +198,7 @@ function landscape(scene,p,theme,level,animations){
       tree(b,x+Math.cos(a)*dist*d,y,z+Math.sin(a)*dist*d*.88,d*(.17+r()*.28),p,theme)
     }
     if(m)mill(scene,b,x+.08*d,y,z,p,d/12,animations)
-    scene.add(b.mesh())
+    scene.add(islandMesh(b))
   }
   island(dx-15,dy-.3,dz-19,11,true)
   island(dx+18,dy-2.6,dz-14,8)
@@ -173,11 +222,6 @@ function chevrons(b,x,y,z,s,tint,dy=0){
   }
 }
 function decor(b,x,y,z,w,d,p,theme,r,home){
-  const count=Math.floor(w*d*.55)
-  for(let n=0;n<count;n++){
-    const u=x+(r()-.5)*(w-.8),v=z+(r()-.5)*(d-.8)
-    b.box(r()<.53?p.shade:(theme?0xffeedb:0xb5ed5d),u,y+.006,v,.08+r()*.24,.009,.07+r()*.11,0,r()*.6)
-  }
   for(const side of [-1,1]){
     const edge=x+side*(w/2-.38)
     for(let n=0;n<(home?16:3);n++){
@@ -231,8 +275,8 @@ function gateway(b,x,y,z,w){
 }
 function gold(){
   const b=new Batch()
-  b.add(new T.TorusGeometry(.51,.115,7,28),0xffad07,0,0,0,1,1,1)
-  b.add(new T.TorusGeometry(.51,.062,5,28),0xffef53,0,0,.07,1,1,1)
+  b.add(new T.TorusGeometry(.51,.115,4,12),0xffad07,0,0,0,1,1,1)
+  b.add(new T.TorusGeometry(.51,.062,4,12),0xffef53,0,0,.07,1,1,1)
   b.ball(0xfffee6,-.33,.4,.11,.08,.18,.05,-.48)
   b.ball(0xfffee6,-.33,.4,.11,.155,.055,.055,-.48)
   return b.mesh(new T.MeshLambertMaterial({vertexColors:true,emissive:0x955300}))
@@ -247,23 +291,23 @@ export function platformMesh(v,theme=0,r=random(7)){
   if(ice){
     for(let k=-1;k<=1;k++)b.box(0xd3ffff,x+k*w*.22,y+.015,z,w*.06,.02,d*.49,0,.42)
   }else if(!spring) decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
-  if(home&&d>=6&&w>=6) for(const k of [-1,1])chevrons(b,x+k*w*.192,y,z-d*.33,.66,0xffffcd)
+  if(home&&d>=6&&w>=6) for(const k of [-1,1])chevrons(b,x+k*w*.192,y,z-d*.33,.66,theme===1?0x4192dc:0xffffcd)
   if(check){
     const s=Math.min(w,d)*.34
-    b.cyl(0xffffff,x,y+.016,z,s,s,.03,24)
-    b.cyl(0x00bbb0,x,y+.04,z,s*.9,s*.9,.03,24)
+    b.cyl(0xffffff,x,y+.016,z,s,s,.03,12)
+    b.cyl(0x00bbb0,x,y+.04,z,s*.9,s*.9,.03,12)
     chevrons(b,x,y+.055,z,s*.57,0xe5fffc)
     flag(b,x-w*.33,y,z-d*.22)
   }
   if(spring){
     const s=Math.min(w,d)*.44
-    b.cyl(0x333670,x,y+.04,z,s,s,.12,16)
-    b.cyl(0xff3c80,x,y+.12,z,s*.91,s*.91,.09,16)
-    b.cyl(0x512cb8,x,y+.18,z,s*.81,s*.81,.05,16)
+    b.cyl(0x333670,x,y+.04,z,s,s,.12,12)
+    b.cyl(0xff3c80,x,y+.12,z,s*.91,s*.91,.09,12)
+    b.cyl(0x512cb8,x,y+.18,z,s*.81,s*.81,.05,12)
     chevrons(b,x,y+.21,z,.67*s,0xffea59)
   }
   if(type==='finish')gateway(b,x,y,z,w)
-  return b.mesh()
+  return islandMesh(b)
 }
 
 // Soft lights on the approach to each jump, rendered as a single batch at night.

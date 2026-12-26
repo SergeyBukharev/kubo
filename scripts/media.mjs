@@ -10,14 +10,14 @@ try{
   await mkdir('media',{recursive:true})
   const logo=await browser.newPage({viewport:{width:640,height:640}})
   await logo.route(url+'/logo',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="ru">
-    <style>body{margin:0;background:radial-gradient(circle at 65% 24%,#85f7ff 0%,#20c8f6 40%,#1377ed 84%)}</style>
+    <style>body{margin:0;background:radial-gradient(circle at 65% 24%,#85f7ff 0%,#20c8f6 40%,#1377ed 84%)}canvas{display:block;width:640px;height:640px;image-rendering:pixelated}</style>
     <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>
     <canvas></canvas></html>`}))
   await logo.goto(url+'/logo')
   await logo.evaluate(async()=>{
     const T=await import('three'),{createRunner}=await import('/runner.js')
-    const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),alpha:true,antialias:true,preserveDrawingBuffer:true})
-    renderer.setSize(640,640)
+    const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),alpha:true,antialias:false,preserveDrawingBuffer:true})
+    renderer.setSize(128,128,false)
     const camera=new T.OrthographicCamera(-.85,.85,.85,-.85,.05,30)
     camera.position.set(0,1.61,5)
     camera.lookAt(0,1.07,0)

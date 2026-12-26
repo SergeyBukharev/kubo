@@ -6,6 +6,7 @@ import { createDaylight, localHour, previewMinutes } from './daylight.js'
 import { hasCoin } from './physics.js'
 import { createRunner } from './runner.js'
 import { createShockwave } from './shockwave.js'
+import { createRetroView } from './retro.js'
 import { validateLevel, levels as courses } from './levels.js'
 import { telegram, initData, setupTelegram, levelLink, shareLink, standalone } from './telegram.js'
 import { encodeMap, decodeMap } from './portable.js'
@@ -384,9 +385,7 @@ function previewClock(render) {
 // Neither camera needs a render loop while the editor is idle.
 function createPreview() {
   const canvas = $('scene')
-  const limited = (navigator.hardwareConcurrency || 6) <= 4 || (navigator.deviceMemory || 8) < 4
-  const renderer = new THREE.WebGLRenderer({canvas, antialias:!limited, alpha:false})
-  renderer.setPixelRatio(Math.min(devicePixelRatio, limited ? 1 : 1.75))
+  const {scene,renderer,fitRaster} = createRetroView(canvas)
   const wave = createShockwave(renderer)
   let nextFrame
   function pulse(element) {
@@ -398,7 +397,6 @@ function createPreview() {
     render()
     if (wave.active) nextFrame = requestAnimationFrame(animate)
   }
-  const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,0.1,1000)
   const controls = new OrbitControls(camera, canvas)
   controls.minPolarAngle = .12
@@ -494,6 +492,7 @@ function createPreview() {
   }
 
   function switchView(thirdPerson) {
+    fitRaster(!thirdPerson)
     current = thirdPerson ? playerView : controls
     playerView.enabled = thirdPerson
     controls.enabled = grid.visible = !thirdPerson
@@ -513,7 +512,7 @@ function createPreview() {
     const bottom = width > 940 && height > 540 && free < width ? 80
       : height < 330 || (width <= 690 && free < width) ? 64 : 8
     $('view').style.setProperty('--free',free+'px')
-    renderer.setSize(width,height,false)
+    fitRaster(!playerView.enabled)
     if (playerView.enabled) followStart(true)
     controls.target.copy(center(course.platforms[active]))
     const side = clamp(.75*free/Math.max(1,height-top-bottom),.93,2.2)
@@ -771,8 +770,8 @@ function createPreview() {
   return {update,pulse}
 }
 
-const ring = new THREE.TorusGeometry(.56,.15,8,24)
-const highlight = new THREE.TorusGeometry(.56,.06,6,24)
+const ring = new THREE.TorusGeometry(.56,.15,4,12)
+const highlight = new THREE.TorusGeometry(.56,.06,4,12)
 
 setupTelegram(() => {
   const dialog = [...document.querySelectorAll('dialog[open]')].at(-1)

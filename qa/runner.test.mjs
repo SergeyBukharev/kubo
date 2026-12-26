@@ -12,7 +12,6 @@ test('the kitten blinks, moves both paws and flicks its tail in one skinned mesh
   const model = createRunner();
   const [mesh] = model.root.children;
   assert.ok(mesh.isSkinnedMesh && model.root.children.length === 1);
-  assert.ok(mesh.geometry.index.count < 10000 * 3);
   const body = ['tail', 'leftPaw', 'rightPaw', 'eyes'].map(name => model.root.getObjectByName(name));
   assert.ok(body.every(joint => joint?.isBone));
   const initial = body.map(joint => joint.rotation.clone());
@@ -50,7 +49,9 @@ test('runners spawn with feet on the platform and matching player height', () =>
       assert.ok(model.root instanceof Group);
       assert.equal(model.root.children.length, 1);
       const mesh = model.root.children[0];
-      assert.ok(mesh.isSkinnedMesh && mesh.geometry.index.count < 10000 * 3, skin);
+      assert.ok(mesh.isSkinnedMesh && !Array.isArray(mesh.material), skin);
+      const triangles = mesh.geometry.index.count / 3;
+      assert.ok(triangles > 0 && triangles <= 1800, `${skin} has ${triangles} triangles`);
       const { min, max } = bounds(model);
       assert.ok(Math.abs(min.y) < 0.002, `${skin} feet at ${min.y}`);
       assert.ok(Math.abs(max.y - 1.75) < 0.01, `${skin} height ${max.y}`);

@@ -4,28 +4,26 @@ import {buildWorld} from './world.js'
 import {above} from './physics.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
+import {createRetroView} from './retro.js'
 
 function shadowTexture(){
   const c=document.createElement('canvas')
-  c.width=c.height=64
+  c.width=c.height=24
   const ctx=c.getContext('2d')
-  const g=ctx.createRadialGradient(32,32,0,32,32,32)
+  const g=ctx.createRadialGradient(12,12,0,12,12,12)
   g.addColorStop(0,'#102e46df')
-  g.addColorStop(.6,'#18294990')
+  g.addColorStop(.74,'#18294995')
   g.addColorStop(1,'#11244100')
   ctx.fillStyle=g
-  ctx.fillRect(0,0,64,64)
-  return new T.CanvasTexture(c)
+  ctx.fillRect(0,0,24,24)
+  const stamp=new T.CanvasTexture(c)
+  stamp.magFilter=T.NearestFilter
+  return stamp
 }
 export function createScene(canvas,level,preview=null){
-  const scene=new T.Scene()
+  const {scene,renderer,fitRaster}=createRetroView(canvas)
   const camera=new T.PerspectiveCamera(57,1,.075,190)
-  const touch=navigator.maxTouchPoints>0
-  const limited=(navigator.hardwareConcurrency||6)<=4||(navigator.deviceMemory||8)<4
-  const renderer=new T.WebGLRenderer({canvas,antialias:!limited,powerPreference:'high-performance',alpha:false})
   const shockwave=createShockwave(renderer)
-  renderer.shadowMap.enabled=!limited&&(!touch||navigator.hardwareConcurrency>=6)
-  renderer.shadowMap.type=T.PCFShadowMap
   const world=buildWorld(scene,level,renderer,preview)
   const labels=document.querySelector('#labels')
   const runners=new Map()
@@ -34,15 +32,14 @@ export function createScene(canvas,level,preview=null){
   const temp=new T.Vector3()
   const start=level.platforms[0]
   const follow=chaseCamera(camera,level.platforms)
-  let tilt=0,yaw=0,samples=0,seconds=0,scale=limited?.84:1
+  let tilt=0,yaw=0
   const fit=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w||!h)return
     camera.aspect=w/h
     camera.fov=57+Math.min(1,Math.max(0,1.28-w/h))*20
     camera.updateProjectionMatrix()
-    const cap=Math.sqrt((limited?1250000:touch?1550000:2700000)/(w*h))
-    renderer.setPixelRatio(scale*Math.min(devicePixelRatio,touch?1.55:1.75,cap))
-    renderer.setSize(w,h,false)
+    fitRaster()
   }
   fit()
   addEventListener('resize',fit)
@@ -50,7 +47,7 @@ export function createScene(canvas,level,preview=null){
   const sparks=new T.InstancedMesh(new T.BoxGeometry(.076,.14,.04),new T.MeshBasicMaterial(),64)
   const part=new T.Object3D()
   const fx=[]
-  const jumpWave=new T.Mesh(new T.RingGeometry(.78,1,40).rotateX(-Math.PI/2),
+  const jumpWave=new T.Mesh(new T.RingGeometry(.78,1,16).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:0xe0ffff,transparent:true,depthWrite:false,side:T.DoubleSide}))
   jumpWave.visible=false
   scene.add(jumpWave)
@@ -168,18 +165,6 @@ export function createScene(canvas,level,preview=null){
     }
     particles(dt)
     shockwave.render(scene,camera)
-    if(!document.hidden&&dt>0&&me.started&&!me.paused&&!me.finished){
-      samples++
-      seconds+=dt
-      if(seconds>3||(samples>=9&&seconds>.48)){
-        const fps=samples/seconds,prev=scale
-        if(fps<30&&renderer.shadowMap.enabled)renderer.shadowMap.enabled=false
-        if(fps<36)scale=Math.max(.69,scale-.12)
-        if(fps>55)scale=Math.min(1,scale+.06)
-        if(scale!==prev)fit()
-        samples=seconds=0
-      }
-    }
   }
   return {draw,update,burst,boost,get yaw(){return yaw},
     shockwave:shockwave.trigger,get waving(){return shockwave.active},

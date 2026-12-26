@@ -23,8 +23,8 @@ try {
   const portraits = await page.evaluate(async () => {
     const T = await import('three');
     const { createRunner } = await import('/runner.js');
-    const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setSize(256, 256);
+    const renderer = new T.WebGLRenderer({ alpha: true, antialias: false });
+    renderer.setSize(64, 64);
     const scene = new T.Scene();
     const key = new T.DirectionalLight('#fff2d9', 1.58);
     key.position.set(-3, 6, 5);

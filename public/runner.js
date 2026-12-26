@@ -72,22 +72,34 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
 
   function puff(bone, color, x, y, z, w, h, d, rz = 0, ry = 0) {
     const size = Math.max(w, h, d);
-    const sphere = new THREE.SphereGeometry(.5, size < .1 ? 8 : size < .4 ? 10 : 12, size < .4 ? 6 : 8).scale(w, h, d);
+    const sphere = new THREE.SphereGeometry(.5, size < .2 ? 4 : size < .4 ? 6 : 8, size < .4 ? 3 : 4).scale(w, h, d);
     stamp(bone, color, sphere, x, y, z, 0, ry, rz);
   }
 
-  // Horizontal sections make the cheeks broad and the ears softly pointed.
-  function profile(bone, color, rings, segments = 20) {
+  // Printed details have a single front face so highlights stay clear at game scale.
+  function patch(bone, color, x, y, z, w, h, ry = 0, rz = 0, sides = 8) {
+    const shape = new THREE.CircleGeometry(.5 / cos(PI / sides), sides, PI / sides);
+    shape.scale(w, h, 1);
+    stamp(bone, color, shape, x, y, z, 0, PI + ry, rz);
+  }
+
+  // Join wide horizontal sections, tapering the last section to a single point.
+  function profile(bone, color, rings, segments = 8) {
     const vertices = [], faces = [];
+    let prev;
     for (const [i, [y, w, d, x = 0, z = 0]] of rings.entries()) {
-      for (let j = 0; j < segments; j++) {
+      const ring = [];
+      for (let j = 0; j < (w ? segments : 1); j++) {
         const a = 2 * PI * j / segments;
+        ring.push(vertices.length / 3);
         vertices.push(x + sin(a) * w, y, z + cos(a) * d);
-        if (!i) continue;
-        const u = (i - 1) * segments + j;
-        const v = (i - 1) * segments + (j + 1) % segments;
-        faces.push(u, v, u + segments, v, v + segments, u + segments);
       }
+      if (i) for (let j = 0; j < segments; j++) {
+        const next = (j + 1) % segments;
+        if (prev.length > 1) faces.push(prev[j], prev[next], ring[j] ?? ring[0]);
+        if (ring.length > 1) faces.push(prev[next] ?? prev[0], ring[next], ring[j]);
+      }
+      prev = ring;
     }
     const shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -96,82 +108,71 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     stamp(bone, color, shape, 0, 0, 0);
   }
 
-  function cord(bone, color, points, radius, steps = 10) {
+  function cord(bone, color, points, radius, steps = points.length - 1) {
     const path = new THREE.CatmullRomCurve3(points.map(v => new THREE.Vector3(...v)));
-    stamp(bone, color, new THREE.TubeGeometry(path, steps, radius, radius < .02 ? 6 : 8, false), 0, 0, 0);
+    stamp(bone, color, new THREE.TubeGeometry(path, steps, radius, radius < .05 ? 4 : 6, false), 0, 0, 0);
   }
 
   function kittenHead() {
     profile(head, cream, [
-      [-.029, .015, .01], [-.023, .164, .14], [-.002, .314, .259],
-      [.045, .435, .345], [.122, .532, .395], [.225, .581, .423],
-      [.321, .584, .428], [.424, .561, .415], [.531, .522, .374],
-      [.612, .446, .31], [.684, .34, .23], [.732, .19, .13], [.755, 0, 0]
-    ], 32);
+      [-.029, 0, 0], [.02, .403, .315], [.133, .551, .405],
+      [.32, .59, .437], [.544, .524, .38], [.691, .335, .228], [.755, 0, 0]
+    ], 12);
     for (const s of [-1, 1]) {
       profile(head, cream, [
-        [.398, .176, .155, .344*s], [.515, .185, .154, .354*s],
-        [.632, .151, .128, .38*s], [.767, .103, .085, .429*s],
-        [.841, .062, .052, .452*s], [.871, .034, .032, .458*s],
-        [.88, 0, 0, .459*s]
-      ], 16);
+        [.403, .18, .155, .344*s], [.59, .179, .151, .373*s],
+        [.833, .07, .06, .459*s], [.88, 0, 0, .459*s]
+      ], 6);
       profile(head, rose, [
-        [.564, .025, .016, .398*s, -.118], [.616, .078, .036, .406*s, -.104],
-        [.713, .056, .033, .428*s, -.079], [.789, .031, .024, .445*s, -.059],
-        [.814, 0, 0, .447*s, -.05]
-      ], 12);
-      puff(eyes, cocoa, s*.205, 0, -.397, .085, .096, .043, 0, -s*.24);
-      puff(eyes, '#fff6e2', s*.205 - .012, .02, -.415, .017, .017, .009);
-      puff(head, '#ff998b', s*.314, .214, -.358, .124, .049, .024, 0, -s*.44);
-      const smile = [[0,.251,-.429],[.037*s,.223,-.432],[.072*s,.225,-.429],[.094*s,.251,-.425]];
-      cord(head, cocoa, smile, .0115, 8);
-      puff(head, cocoa, ...smile[3], .023, .023, .023);
+        [.556, 0, 0, .398*s, -.148], [.62, .093, .033, .406*s, -.133],
+        [.827, 0, 0, .453*s, -.071]
+      ], 4);
+      patch(eyes, cocoa, s*.205, 0, -.41, .125, .143, -s*.2);
+      patch(eyes, '#fff6e2', s*.205-.01, .019, -.42, .037, .037, -s*.2, 0, 4);
+      patch(head, '#ff998b', s*.321, .204, -.362, .146, .067, -s*.56);
+      cord(head, cocoa, [[0,.231,-.436],[.061*s,.175,-.422],[.117*s,.252,-.414]], .026);
     }
-    puff(head, cocoa, 0, .251, -.432, .024, .024, .018);
   }
 
   function rabbitHead() {
     profile(head, fur, [
-      [-.018,0,0], [.007,.304,.241], [.068,.43,.31], [.14,.486,.348],
-      [.226,.502,.364], [.328,.479,.346], [.433,.414,.301],
-      [.515,.316,.246], [.567,.187,.147], [.586,0,0]
-    ], 28);
+      [-.018,0,0], [.026,.376,.279], [.15,.5,.36],
+      [.284,.502,.364], [.44,.426,.305], [.557,.234,.175], [.586,0,0]
+    ], 12);
     for (const {s, ear} of limbs) {
       // The near ear tips gently out while the other stands almost upright.
       const tilt = s < 0 ? -.057 : .113;
       profile(ear, fur, [
-        [0,.066,.064], [.107,.093,.082,tilt*.1], [.263,.113,.091,tilt*.46],
-        [.381,.109,.086,tilt*.8], [.448,.085,.069,tilt],
-        [.493,.046,.042,tilt], [.508,0,0,tilt]
-      ], 16);
+        [0,.07,.066], [.265,.126,.097,tilt*.46],
+        [.431,.108,.08,tilt], [.508,0,0,tilt]
+      ], 6);
       profile(ear, '#ff9cae', [
-        [.117,0,0,tilt*.12,-.079], [.184,.044,.024,tilt*.25,-.078],
-        [.314,.061,.03,tilt*.62,-.077], [.406,.053,.027,tilt*.91,-.073],
-        [.443,.033,.023,tilt,-.059], [.462,0,0,tilt,-.055]
-      ], 12);
-      puff(eyes, cocoa, s*.163,0,-.343, .094,.115,.051, 0,-s*.25);
-      puff(eyes, '#ffffff', s*.163-.011,.022,-.365, .022,.026,.014);
-      puff(head, '#ff9eac', s*.264,.156,-.293, .113,.05,.027, 0,-s*.41);
-      puff(head, '#fff5f5', s*.048,.155,-.346, .134,.103,.054);
-      cord(head, cocoa, [[0,.176,-.377],[s*.015,.149,-.378],[s*.055,.14,-.377],[s*.077,.155,-.373]], .009, 6);
+        [.117,0,0,tilt*.12,-.08], [.213,.065,.023,tilt*.32,-.084],
+        [.394,.068,.028,tilt*.9,-.077], [.466,0,0,tilt,-.051]
+      ], 4);
+      patch(eyes, cocoa, s*.167,.012,-.347, .115,.143,-s*.2);
+      patch(eyes, '#ffffff', s*.167-.01,.032,-.355, .037,.037,-s*.2,0,4);
+      patch(head, '#ff9eac', s*.282,.144,-.298, .125,.067,-s*.52);
+      puff(head, '#fff5f5', s*.045,.134,-.344, .147,.109,.067);
+      cord(head, cocoa, [[0,.163,-.373],[s*.048,.093,-.364],[s*.103,.163,-.356]], .021);
     }
-    puff(head, '#cd6478', 0,.186,-.378, .076,.054,.041);
+    patch(head, '#cd6478', 0,.172,-.379, .086,.061);
   }
 
   function pilotHead() {
     const hair = '#633128', orange = '#ff9022';
     puff(head, hair, 0,.338,.066, .966,.719,.798);
     profile(head, peach, [
-      [-.012,0,0,0,-.025],[.006,.27,.204,0,-.056],[.058,.388,.279,0,-.059],
-      [.158,.46,.333,0,-.06],[.269,.478,.354,0,-.06],[.381,.467,.344,0,-.058],
-      [.526,.418,.301,0,-.041],[.627,.28,.194],[.66,0,0]
-    ], 28);
+      [-.012,0,0,0,-.025],[.04,.37,.267,0,-.059],
+      [.158,.46,.333,0,-.06],[.315,.484,.354,0,-.06],
+      [.526,.418,.301,0,-.041],[.66,0,0]
+    ], 12);
     profile(head, orange, [
-      [.414,.467,.412],[.441,.511,.459],[.58,.528,.466],[.697,.487,.431],
-      [.778,.407,.361],[.844,.274,.251],[.875,.151,.132],[.88,0,0]
-    ], 28);
-    profile(head, navy, [[.489,.528,.476],[.509,.538,.486],[.603,.54,.485],[.616,.528,.474]], 28);
-    profile(head, cream, [[.675,.501,.448],[.706,.496,.438]], 28);
+      [.414,.467,.412],[.453,.523,.466],[.61,.528,.466],
+      [.697,.487,.431],[.832,.317,.28],[.88,0,0]
+    ], 12);
+    profile(head, navy, [[.489,.546,.488],[.616,.546,.488]], 12);
+    profile(head, cream, [[.663,.517,.46],[.715,.487,.431]], 12);
     puff(head, leather, 0,.557,.482, .213,.159,.045);
     puff(head, gold, 0,.558,.506, .105,.069,.018);
     puff(head, hair, -.094,.471,-.383, .354,.128,.132,.25);
@@ -181,20 +182,22 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
       puff(head, hair, s*.411,.356,-.19, .133,.254,.217, -s*.132);
       puff(head, hair, s*.32,.12,.267, .199,.174,.181);
       puff(head, hair, s*.119,.08,.35, .271,.154,.173);
-      puff(eyes, cocoa, s*.177,0,-.381, .083,.11,.051,0,-s*.24);
-      puff(eyes, '#fff9da', s*.177-.01,.021,-.403, .019,.021,.013);
-      puff(head, '#fc8e77',s*.284,.214,-.34, .116,.05,.026,0,-s*.49);
-      puff(head, hair, s*.176,.389,-.379, .113,.025,.026,-s*.101,-s*.24);
+      patch(eyes, cocoa, s*.177,-.019,-.388, .108,.128,-s*.2);
+      patch(eyes, '#fff9da', s*.177-.01,0,-.396, .035,.035,-s*.2,0,4);
+      patch(head, '#fc8e77',s*.297,.192,-.322, .133,.061,-s*.57);
+      patch(head, hair, s*.176,.38,-.38, .122,.032,-s*.2,-s*.101,4);
       const tilt = -s*.33;
-      puff(head, navy, s*.219,.578,-.426, .474,.334,.179,0,tilt);
-      puff(head, gold, s*.227,.584,-.47, .411,.283,.148,0,tilt);
-      puff(head, '#135376', s*.235,.593,-.503, .353,.236,.121,0,tilt);
-      puff(head, '#27a7c9', s*.239,.624,-.518, .297,.161,.107,0,tilt);
-      puff(head, '#ddfcff', s*.239-.049,.652,-.563-.016*s, .088,.041,.012,.3,tilt);
+      const frame = new THREE.CylinderGeometry(.5, .52, .143, 8, 1, false, PI/8);
+      frame.scale(.493, 1, .362);
+      stamp(head, navy, frame, s*.211,.58,-.455, -PI/2,tilt);
+      patch(head, gold, s*.235,.58,-.53, .404,.289,tilt);
+      patch(head, '#135376', s*.237,.58,-.537, .322,.209,tilt);
+      patch(head, '#27a7c9', s*.239,.611,-.545, .299,.136,tilt);
+      patch(head, '#ddfcff', s*.239-.049,.634,-.551-.017*s, .102,.048,tilt,.3,4);
     }
     puff(head, '#f89a69',0,.244,-.411, .058,.044,.043);
-    cord(head, cocoa, [[-.091,.187,-.398],[-.049,.156,-.397],[0,.148,-.395],
-      [.049,.156,-.397],[.091,.187,-.398]], .013, 10);
+    cord(head, cocoa, [[-.102,.188,-.385],[-.041,.139,-.381],
+      [.041,.139,-.381],[.102,.188,-.385]], .022);
   }
 
   if (pilot) pilotHead();
@@ -204,12 +207,11 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   // Knitted zip-up flight jacket, with contrast piping and a tiny heart badge.
   puff(hip, pilot ? navy : fur, 0, .018, 0, .609, .295, .503);
   profile(chest, suit, [
-    [-.021, 0, 0], [-.016,.266,.228], [.021,.321,.251], [.103,.37,.281],
-    [.216,.381,.302], [.322,.359,.28], [.421,.313,.245], [.467,.219,.174],
-    [.478,0,0]
+    [-.021, 0, 0], [.019,.339,.261], [.183,.39,.303],
+    [.365,.351,.275], [.478,0,0]
   ]);
   profile(chest, shade(suit,.45), [
-    [-.02,.278,.231],[0,.323,.26],[.04,.347,.271],[.056,.344,.266]
+    [-.02,.291,.24],[.01,.351,.275],[.062,.361,.28]
   ]);
   cord(chest, shade(suit,.28), [[0,-.004,-.257],[0,.124,-.291],[0,.211,-.304],[0,.353,-.276],[0,.437,-.237]], .016);
   puff(chest, gold, 0, .305, -.29, .044, .087, .033);
@@ -217,10 +219,9 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   for(const s of [-1,1]) {
     puff(chest, accent, -.184+s*.019, .205, -.276-s*.009, .065, .094, .023, -.63*s, .42);
   }
-  profile(chest, shade(suit,.4), [[.3,.268,.245,0,.065],[.34,.35,.289,0,.038],
-    [.395,.369,.318,0,.023],[.451,.354,.289,0,.027]]);
-  profile(chest, accent, [[.367,.264,.271],[.386,.346,.309],[.432,.361,.317],
-    [.478,.347,.308],[.5,.26,.24]]);
+  profile(chest, shade(suit,.4), [[.286,.28,.245,0,.065],
+    [.359,.376,.322,0,.023],[.451,.354,.289,0,.027]]);
+  profile(chest, accent, [[.353,.338,.299],[.382,.38,.351],[.453,.374,.335],[.5,.26,.24]]);
   puff(chest, shade(accent,.89), -.256, .402, .233, .186, .126, .135);
   puff(chest, accent, -.338, .313, .247, .128, .295, .083, -.78);
   puff(chest, accent, -.234, .283, .292, .122, .279, .077, .19);
@@ -229,7 +230,7 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     puff(tail, navy, 0,.081,.102, .518,.419,.271);
     puff(tail, leather, 0,.086,.147, .481,.36,.257);
     stamp(tail, cream, new THREE.BoxGeometry(.261,.15,.025), 0,.093,.267);
-    cord(tail, leather, [[-.118,.151,.284],[0,.085,.284],[.118,.151,.284]], .011, 6);
+    cord(tail, leather, [[-.118,.151,.284],[0,.085,.284],[.118,.151,.284]], .018);
   } else if (rabbit) {
     puff(tail, '#f7e7f7', 0,.006,.134, .33,.313,.243);
     for (const s of [-1,1]) {
@@ -240,21 +241,21 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   } else {
     const curl = [[0,0,0],[.035,-.025,.133],[.142,-.03,.245],[.296,.027,.303],
       [.432,.138,.291],[.491,.267,.262],[.47,.329,.253]];
-    cord(tail, cream, curl, .082, 19);
+    cord(tail, cream, curl, .086);
     puff(tail, cream, .47,.329,.253, .164,.164,.164);
   }
 
   for(const {s,shoulder,elbow,thigh,shin,foot} of limbs) {
     puff(shoulder, suit, 0,-.078,0, .228,.329,.258);
     puff(elbow, suit, 0,-.035,0, .224,.254,.246);
-    profile(elbow, shade(suit,.59), [[-.152,.091,.099],[-.144,.108,.112],[-.085,.111,.118],[-.08,.105,.108]], 12);
-    profile(elbow, trim, [[-.114,.112,.117],[-.093,.114,.121]], 12);
+    profile(elbow, shade(suit,.59), [[-.157,.085,.093],[-.14,.113,.116],[-.107,.116,.121]], 6);
+    profile(elbow, trim, [[-.107,.116,.121],[-.067,.115,.123]], 6);
     puff(elbow, pilot ? peach : fur, 0,-.191,-.006, .213,.207,.219);
     puff(thigh, pilot ? navy : fur, 0,-.067,0, .213,.268,.241);
     puff(shin, pilot ? navy : fur, 0,-.048,0, .207,.255,.225);
     puff(foot, pilot ? leather : fur, 0,-.012,-.049, .249,.224,.333);
     if (pilot) {
-      profile(foot, gold, [[.047,.116,.121],[.089,.119,.125],[.097,.102,.106]], 12);
+      profile(foot, gold, [[.047,.116,.121],[.097,.119,.125]], 6);
     } else {
       puff(foot, rose, 0,-.11,-.07, .117,.026,.113);
     }
@@ -296,7 +297,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     const tint = new THREE.Color(palette[slot]).multiplyScalar(amount);
     for (let i = 0; i < count; i++) tint.toArray(geometry.attributes.color.array, start + i * 3);
   }
-  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   mesh.add(hip);
   mesh.bind(new THREE.Skeleton(bones));
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.41);

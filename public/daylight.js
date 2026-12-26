@@ -87,7 +87,7 @@ function cloudLayer(renderer,clouds,editor,mountains){
   }
   function draw(camera,changed){
     renderer.getDrawingBufferSize(viewport)
-    const ratio=Math.min(.44,560/Math.max(1,viewport.x,viewport.y))
+    const ratio=Math.min(1,480/Math.max(1,viewport.x,viewport.y))
     const w=Math.max(2,Math.round(viewport.x*ratio)),h=Math.max(2,Math.round(viewport.y*ratio))
     if(target.width!==w||target.height!==h){
       target.setSize(w,h)
@@ -166,13 +166,6 @@ export function createDaylight(scene,{renderer,clouds,mountains,editor=false}){
   const fill=new T.HemisphereLight(0xfff9f3,0xb3c5f8,2)
   if(!editor){
     scene.fog=new T.FogExp2(0xbeeaff,.017)
-    key.castShadow=true
-    Object.assign(key.shadow.camera,{left:-9,right:9,bottom:-9,top:9,near:.5,far:44})
-    key.shadow.camera.updateProjectionMatrix()
-    key.shadow.mapSize.set(1024,1024)
-    key.shadow.bias=-.0004
-    key.shadow.normalBias=.024
-    key.shadow.radius=2
   }
   const cloud=cloudLayer(renderer,clouds,editor,mountains)
   const colors=Array.from({length:4},()=>new T.Color())
