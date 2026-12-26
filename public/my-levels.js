@@ -136,7 +136,8 @@ export function openLibrary({edit,save,removed,saved}={}) {
     try {
       const {href,link} = await prepareCourse(level,invite)
       if (!dialog.open || version!==current) return
-      if (!invite) return location.assign(href)
+      const same = new URL(href,location.href).href===location.href
+      if (!invite) return same ? location.reload() : location.assign(href)
       screen(standalone?'Ссылка на трассу':'Пригласить друзей',
         '<h3 id="shelf-name"></h3><p id="shelf-tip"></p>'+
         '<input id="shelf-link" aria-label="Ссылка на трассу" readonly>'+
@@ -146,6 +147,7 @@ export function openLibrary({edit,save,removed,saved}={}) {
       $('shelf-name').textContent = level.name
       $('shelf-tip').textContent = inviteNote(link)
       $('shelf-play').href = href
+      if (same) $('shelf-play').onclick = event => {event.preventDefault();location.reload()}
       const field = $('shelf-link')
       field.value = link
       field.onclick = () => field.select()

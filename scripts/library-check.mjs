@@ -117,6 +117,7 @@ try {
   assert.equal(await rows.count(),1)
   await rows.first().locator('[data-play]').tap()
   await user.waitForURL(href=>href.href!==host.href)
+  await user.waitForFunction(name=>document.getElementById('name')?.textContent===name,firstName)
   await user.waitForSelector('#status',{state:'hidden'})
   assert.equal(await user.textContent('#name'),firstName)
   await user.click('#course')

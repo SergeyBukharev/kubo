@@ -20,6 +20,11 @@ const preview=testing?previewMinutes(query):null
 const editorURL='./editor.html'+(preview===null?'':'?preview='+preview)
 const mapToken=standalone&&levelId==='map'?new URLSearchParams(location.hash.slice(1)).get('map'):null
 const mapHash=mapToken?'#map='+mapToken:''
+// Pages and the APK store the entire map after #. A fragment navigation
+// keeps the old scene alive unless we load the next map explicitly.
+if(standalone&&levelId==='map')addEventListener('hashchange',()=>{
+  if(new URLSearchParams(location.hash.slice(1)).get('map')!==mapToken)location.reload()
+})
 const recordKey='best.'+(mapToken||levelId)
 let room=testing?newRoom():query.get('room')?.toUpperCase()||launch?.[2]||'OPEN'
 const automatic=room==='OPEN'

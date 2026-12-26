@@ -75,6 +75,11 @@ try{
   assert.match(await fresh.textContent('#detail'),/1\/1/)
   await fresh.tap('#again')
   assert.equal(await fresh.textContent('#rings'),'0')
+  // Switching standalone courses from the library changes only the fragment.
+  const second = encodeMap({...level,name:'Второй мост'})
+  await fresh.evaluate(token=>{location.hash='map='+token},second)
+  await fresh.waitForFunction(()=>document.getElementById('name')?.textContent==='Второй мост')
+  await fresh.waitForSelector('#status',{state:'hidden'})
   assert.deepEqual(errors,[])
   console.log('Three music tracks, pause, inversion, sharing across clean profiles, remix, test, finish and restart OK')
 }finally{
