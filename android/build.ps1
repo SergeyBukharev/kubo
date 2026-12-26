@@ -64,7 +64,8 @@ Invoke-KuboTool $aapt link --manifest "$PSScriptRoot/AndroidManifest.xml" -I $ap
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $assets = [ordered]@{}
 foreach ($file in Get-ChildItem -LiteralPath $dist -Recurse -File -Force) {
-    if ($file.Name -eq '.nojekyll') { continue }
+    # Social cards are retrieved from the public HTTPS URLs by link preview clients.
+    if ($file.Name -eq '.nojekyll' -or $file.Name -like 'kubo-*-v*.jpg') { continue }
     if ($file.Extension -notin '.js','.css','.html','.png','.webp','.svg','.mp3','.woff2') { throw "Unexpected file in dist: $file" }
     # The Windows version of aapt2 -A emits backslashes for nested folders.
     $path = 'assets/' + $file.FullName.Substring($dist.Length + 1).Replace('\','/')

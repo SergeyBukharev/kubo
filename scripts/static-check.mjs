@@ -7,7 +7,7 @@ import {chromium} from 'playwright-core'
 import {encodeMap} from '../public/portable.js'
 
 // Exercise a project subdirectory with no network API, just like Pages and the APK.
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.mp3':'audio/mpeg','.png':'image/png','.woff2':'font/woff2'}
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.mp3':'audio/mpeg','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}
 const server=createServer(async(req,res)=>{
   const path=req.url.split('?')[0]
   if(!/^\/kubo\/[\w./-]*$/.test(path)||path.includes('..'))return res.writeHead(404).end()

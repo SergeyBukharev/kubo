@@ -17,7 +17,7 @@ for(const subset of ['latin','cyrillic']){
 }
 for(const file of readdirSync('public')){
   const source='public/'+file
-  if(/\.(png|svg|mp3)$/.test(file))copyFileSync(source,out+'/'+file)
+  if(/\.(png|jpg|svg|mp3)$/.test(file))copyFileSync(source,out+'/'+file)
   if(!/\.(html|css)$/.test(file))continue
   const bundle=file==='index.html'?'game':'editor'
   const preload=result.metafile.outputs[out+'/'+bundle+'.js'].imports
