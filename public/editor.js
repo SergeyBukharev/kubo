@@ -8,8 +8,10 @@ import { createRunner } from './runner.js'
 import { createShockwave } from './shockwave.js'
 import { createRetroView } from './retro.js'
 import { validateLevel, levels as courses } from './levels.js'
-import { telegram, initData, setupTelegram, levelLink, shareLink, standalone } from './telegram.js'
+import { telegram, setupTelegram, shareLink, standalone } from './telegram.js'
 import { encodeMap, decodeMap } from './portable.js'
+import { prepareCourse, inviteNote } from './course-links.js'
+import { owner, library, openLibrary, libraryBack } from './my-levels.js'
 
 const $ = id => document.getElementById(id)
 const types = {start:'Старт', normal:'Обычная', check:'Чекпоинт', spring:'Пружина', ice:'Лёд', ghost:'Призрак', finish:'Финиш'}
@@ -20,7 +22,7 @@ const fields = {
   z: ['Назад (Z), м', -160, 20],
   y: ['Высота, м', -6, 25]
 }
-const draftKey = 'kubo.sky.editor.v1'
+const draftKey = 'kubo.sky.editor.v1' + (owner==='local' ? '' : '.'+owner)
 const historyStack = [], future = []
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
@@ -33,7 +35,7 @@ function initialDraft() {
       {x:0, y:1, z:-20.5, w:5, d:5, type:'normal'},
       {x:1, y:1.5, z:-28, w:7, d:7, type:'finish'}
     ]},
-    index: 2
+    index: 2, savedId: null
   }
 }
 
@@ -52,7 +54,7 @@ let preview, noticeTimer
 function save() {
   try {
     localStorage.setItem(draftKey, JSON.stringify(state))
-    $('saved').textContent = window.innerWidth <= 360 ? 'Сохранено' : 'Черновик сохранён'
+    $('saved').innerHTML = 'Черновик<span> сохранён</span>'
   } catch {
     $('saved').textContent = 'Не сохранено'
   }
@@ -72,7 +74,7 @@ function commit(next, fit = false) {
   historyStack.push(state)
   if (historyStack.length > 100) historyStack.shift()
   future.length = 0
-  state = next
+  state = {savedId:state.savedId,...next}
   refresh(fit)
 }
 
@@ -96,14 +98,45 @@ function snap(key,value) {
   return clamp(Math.round(value*2)/2,fields[key][1],fields[key][2])
 }
 
-function showHeight(y) {
-  $('height-value').textContent = y.toLocaleString('ru-RU')+' м'
-  $('raise').disabled = y >= fields.y[2]
-  $('lower').disabled = y <= fields.y[1]
+const arrows = {
+  ArrowLeft:  {button:$('move-left'), delta:-.5, move:'x', size:'w', symbol:'←', labels:['Влево','Уменьшить ширину']},
+  ArrowRight: {button:$('move-right'),delta: .5, move:'x', size:'w', symbol:'→', labels:['Вправо','Увеличить ширину']},
+  ArrowUp:    {button:$('raise'),     delta: .5, move:'y', size:'d', symbol:'↑', labels:['Поднять','Увеличить длину']},
+  ArrowDown:  {button:$('lower'),     delta:-.5, move:'y', size:'d', symbol:'↓', labels:['Опустить','Уменьшить длину']}
+}
+let sizeMode = false, shiftHeld = false, moveAxis = 'y'
+
+function updateArrows(p) {
+  const sizing = sizeMode || shiftHeld
+  const metric = value => value.toLocaleString('ru-RU')
+  $('height-value').textContent = sizing ? metric(p.w)+' × '+metric(p.d) : moveAxis.toUpperCase()+' '+metric(p[moveAxis])+' м'
+  for (const arrow of Object.values(arrows)) {
+    const key = sizing ? arrow.size : arrow.move
+    const [,min,max] = fields[key]
+    arrow.button.disabled = arrow.delta > 0 ? p[key] >= max : p[key] <= min
+  }
 }
 
-function stepHeight(delta) {
-  updatePlatform({y:snap('y',state.level.platforms[state.index].y+delta)})
+function setArrowMode(size, shift = false) {
+  sizeMode = size
+  shiftHeld = shift
+  const sizing = size || shift
+  $('resize-mode').setAttribute('aria-pressed',sizing)
+  $('move-mode').setAttribute('aria-pressed',!sizing)
+  $('handles').classList.toggle('sizing',sizing)
+  for (const [key,{button,labels,symbol}] of Object.entries(arrows)) {
+    const label = labels[Number(sizing)]+' на 0,5 м'
+    button.title = label+' ('+(sizing?'Shift + ':'')+symbol+')'
+    button.setAttribute('aria-label',label)
+    button.setAttribute('aria-keyshortcuts',(sizing?'Shift+':'')+key)
+  }
+  updateArrows(state.level.platforms[state.index])
+}
+
+function stepArrow(arrow) {
+  const key = sizeMode || shiftHeld ? arrow.size : arrow.move
+  moveAxis = arrow.move
+  updatePlatform({[key]:snap(key,state.level.platforms[state.index][key]+arrow.delta)})
 }
 
 function select(index) {
@@ -233,7 +266,7 @@ function refresh(fit = false) {
     $(key+'-minus').disabled = p[key] <= min
     $(key+'-plus').disabled = p[key] >= max
   }
-  showHeight(p.y)
+  updateArrows(p)
   distanceHint(items[index-1], p)
   save()
   preview?.update(level, index, fit)
@@ -247,8 +280,10 @@ $('add').onclick = insert
 $('remove').onclick = remove
 $('undo').onclick = () => undo(historyStack, future)
 $('redo').onclick = () => undo(future, historyStack)
-$('raise').onclick = () => stepHeight(.5)
-$('lower').onclick = () => stepHeight(-.5)
+$('resize-mode').onclick = () => setArrowMode(true)
+$('move-mode').onclick = () => setArrowMode(false)
+for (const arrow of Object.values(arrows)) arrow.button.onclick = () => stepArrow(arrow)
+setArrowMode(false)
 for (const button of $('types').children) button.onclick = () => updatePlatform({type:button.dataset.type})
 document.addEventListener('keydown', event => {
   if (event.target.matches('input, select') || document.querySelector('dialog[open]') || document.body.inert) return
@@ -291,13 +326,82 @@ $('confirm').onclick = () => {
   commit(initialDraft(), true)
 }
 
-async function request(path, options) {
+function showLibrary(saved=false) {
+  openLibrary({
+    saved, edit:openSaved, save:showSave,
+    removed(id) {
+      if (id===state.savedId) {
+        state = {...state,savedId:null}
+        save()
+      }
+    }
+  })
+}
+function showSave() {
+  try {
+    const existing = state.savedId && library.list().find(row => row.id===state.savedId)
+    $('save-title').textContent = existing ? 'Обновить трассу' : 'Сохранить трассу'
+    $('save-confirm').textContent = existing ? 'Обновить' : 'Сохранить'
+    $('save-copy').hidden = !existing
+    $('save-error').hidden = true
+    $('save-name').value = state.level.name
+    $('save-dialog').showModal()
+    $('save-name').select()
+  } catch (error) { notice(error.message) }
+}
+function saveCourse(copy) {
+  try {
+    const level = {...state.level, name:$('save-name').value.trim()}
+    const saved = library.save(level,copy ? null : state.savedId)
+    state = {level,index:state.index,savedId:saved.id}
+    refresh()
+    $('save-dialog').close()
+    showLibrary(true)
+  } catch (error) {
+    $('save-error').hidden = false
+    $('save-error').textContent = error.message
+  }
+}
+function openSaved({id,level}) {
+  const open = () => commit({level,index:1,savedId:id},true)
+  try {
+    // Compare content, not the selected platform or the camera position.
+    const current = state.savedId && library.list().find(item=>item.id===state.savedId)
+    const map = encodeMap(state.level)
+    if (map===encodeMap(level) || map===encodeMap(current?.level || initialDraft().level)) return open()
+    $('switch-error').hidden = true
+    $('switch-dialog').showModal()
+    $('discard-switch').onclick = () => {
+      $('switch-dialog').close()
+      open()
+    }
+    $('save-switch').onclick = () => {
+      try {
+        library.save(state.level)
+        $('discard-switch').click()
+      } catch (error) {
+        $('switch-error').hidden = false
+        $('switch-error').textContent = error.message
+      }
+    }
+  } catch (error) { notice(error.message) }
+}
+$('my-levels').onclick = () => showLibrary()
+$('save-course').onclick = showSave
+$('save-form').onsubmit = event => { event.preventDefault(); saveCourse($('save-copy').hidden) }
+$('save-copy').onclick = () => saveCourse(true)
+document.addEventListener('keydown',event => {
+  if (!(event.ctrlKey||event.metaKey) || event.code!=='KeyS') return
+  event.preventDefault()
+  if (!event.repeat && !document.querySelector('dialog[open]') && !document.body.inert) showSave()
+})
+
+async function request(path) {
   if (standalone) {
-    if (options) return {id:'map',hash:'#map='+encodeMap(state.level)}
     if (path === '/map') return {level:decodeMap(new URLSearchParams(location.hash.slice(1)).get('map'))}
     return {level:courses[Number(path.slice(1))-1]}
   }
-  const response = await fetch('/api/levels' + path, {...options, signal:AbortSignal.timeout(12000)})
+  const response = await fetch('/api/levels' + path, {signal:AbortSignal.timeout(12000)})
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || 'Не удалось открыть трассу.')
   return data
@@ -319,25 +423,18 @@ async function busy(message, action) {
 }
 
 async function publish(test) {
-  const result = await busy('Сохраняем трассу…', () => request('', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({level:state.level, initData})
-  }))
+  const result = await busy('Готовим трассу…', () => prepareCourse(state.level, !test))
   if (!result) return
-  const path = './?level=' + encodeURIComponent(result.id)
-  const hash = result.hash || ''
   if (test) {
-    const time = $('now').getAttribute('aria-pressed') === 'false' ? '&preview=' + $('time').value : ''
-    location.assign(path + '&test=1' + time + hash)
+    const url = new URL(result.href,location.href)
+    url.searchParams.set('test','1')
+    if ($('now').getAttribute('aria-pressed') === 'false') url.searchParams.set('preview',$('time').value)
+    location.assign(url)
     return
   }
-  $('link').value = levelLink(result.id) + hash
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL($('link').value).hostname)
-  $('publish-tip').textContent = local
-    ? 'Эта ссылка работает только на вашем устройстве. Для игры с друзьями нужен сетевой адрес сервера.'
-    : 'Отправьте ссылку друзьям, чтобы пройти трассу вместе.'
-  if (standalone) $('publish-tip').textContent = 'Карта записана в ссылке. Друзья смогут пройти её в одиночном режиме.'
-  $('play').href = path + hash
+  $('link').value = result.link
+  $('publish-tip').textContent = inviteNote(result.link)
+  $('play').href = result.href
   $('copy-status').textContent = ''
   $('published').showModal()
 }
@@ -457,7 +554,7 @@ function createPreview() {
   const islands = []
   const marker = $('marker')
   const spawn = $('spawn')
-  let free
+  let free, bounds
   function placeLabel(element,p,dy) {
     const label = center(p)
     label.y += dy
@@ -466,6 +563,44 @@ function createPreview() {
     element.hidden = Math.abs(label.z)>1 || x<0 || x>free || label.y< -1 || label.y>1
     element.style.left = x+'px'
     element.style.top = Math.max(30,(1-label.y)*canvas.clientHeight/2-6)+'px'
+  }
+  // Follow the visible footprint of the selected island at any orbit and zoom.
+  // Keep the centre clear for dragging and all four hit targets on screen.
+  function placeHandles(p) {
+    $('handles').hidden = !!drag?.started || !bounds
+    if ($('handles').hidden) return
+    const {width,height,left,right,top,bottom} = bounds
+    const point = center(p).project(current.object)
+    const x = (1+point.x)*width/2, y = (1-point.y)*height/2
+    const cx = clamp(x,left+52,right-52), cy = clamp(y,top+44,bottom-44)
+    let rx = 64, ry = 64
+    for (const dx of [-.5,.5]) for (const dz of [-.5,.5]) {
+      point.set(p.x+dx*p.w,p.y,p.z+dz*p.d).project(current.object)
+      rx = Math.max(rx,Math.abs((1+point.x)*width/2-x)+26)
+      ry = Math.max(ry,Math.abs((1-point.y)*height/2-y)+26)
+    }
+    const label = active === 0 ? spawn : marker
+    const labelY = parseFloat(label.style.top)
+    const above = label.hidden ? cy-ry : Math.min(cy-ry,labelY-55)
+    const up = Math.max(top,above)
+    // Keep the spawn label readable when several islands share a small view.
+    const spawnX = parseFloat(spawn.style.left), spawnY = parseFloat(spawn.style.top)
+    function atSide(x) {
+      if (spawn.hidden || !active || Math.abs(spawnX-x)>54 || spawnY<cy-23 || spawnY>cy+54) return cy
+      return Math.max(top,spawnY-56)
+    }
+    function place(button,x,y) {
+      button.style.left = Math.round(x)+'px'
+      button.style.top = Math.round(y)+'px'
+    }
+    const l = Math.max(left,cx-rx), r = Math.min(right,cx+rx)
+    const avoidLabel = !label.hidden && up>labelY-53 && up<labelY+22
+    const down = Math.min(bottom,cy+ry)
+    const avoidPlayer = playerView.enabled && Math.abs(cx-free/2)<54 && down>height*.5 && down<height*.85
+    place($('move-left'),l,atSide(l))
+    place($('move-right'),r,atSide(r))
+    place($('raise'),avoidLabel ? cx+(spawnX<cx?46:-46) : cx,up)
+    place($('lower'),avoidPlayer ? cx-50 : cx,down)
   }
   const render = () => {
     if (!course) return
@@ -480,6 +615,7 @@ function createPreview() {
     if (active === 0) marker.hidden = true
     else placeLabel(marker,p,p.type === 'finish' ? 4.5 : p.type === 'check' ? 4.15 : 2.2)
     marker.textContent = active+1
+    placeHandles(p)
   }
   controls.addEventListener('change', render)
   playerView.addEventListener('change', render)
@@ -526,6 +662,11 @@ function createPreview() {
     const bottom = width > 940 && height > 540 && free < width ? 80
       : height < 330 || (width <= 690 && free < width) ? 64 : 8
     $('view').style.setProperty('--free',free+'px')
+    const light = document.querySelector('.lighting')
+    bounds = {
+      width,height,left:28,right:document.querySelector('.elevation').offsetLeft-26,
+      top:light.offsetTop+light.offsetHeight+24, bottom:document.querySelector('.camera').offsetTop-24
+    }
     fitRaster(!playerView.enabled)
     if (playerView.enabled) followStart(true)
     controls.target.copy(center(course.platforms[active]))
@@ -681,7 +822,7 @@ function createPreview() {
     $('x').value = p.x
     $('y').value = p.y
     $('z').value = p.z
-    showHeight(p.y)
+    updateArrows(p)
     distanceHint(course.platforms[active-1],p)
     drawSelection(p)
     render()
@@ -692,6 +833,7 @@ function createPreview() {
     const {position} = drag
     drag = null
     canvas.classList.remove('lifting')
+    $('handles').hidden = false
     current.enableRotate = current.enableZoom = true
     current.enablePan = current === controls
     const base = course.platforms[active]
@@ -760,15 +902,27 @@ function createPreview() {
       if (event.pointerId === drag?.id) endDrag(type === 'pointerup')
     })
   }
-  window.addEventListener('blur', () => endDrag(false))
+  function releaseShift() {
+    if (shiftHeld) setArrowMode(sizeMode)
+  }
+  window.addEventListener('blur', () => { endDrag(false); releaseShift() })
+  document.addEventListener('keyup', event => {
+    if (event.key === 'Shift') releaseShift()
+  })
   document.addEventListener('keydown', event => {
-    if (event.target.matches('input, select') || document.querySelector('dialog[open]') || document.body.inert) return
+    if (event.target.matches('input, select, textarea, [contenteditable]') || document.querySelector('dialog[open]') || document.body.inert) return
     if (drag && !drag.started && event.key === 'Control') lift(drag.position)
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    if (!drag && event.key === 'Shift' && !shiftHeld) setArrowMode(sizeMode,true)
+    const arrow = arrows[event.key]
+    if (arrow) {
+      if (event.altKey || (!drag && (event.ctrlKey || event.metaKey))) return
       event.preventDefault()
-      const delta = event.key === 'ArrowUp' ? .5 : -.5
-      if (!drag) stepHeight(delta)
-      else if (drag.pixels) {
+      if (!drag) {
+        // Keyboard shortcuts always use Shift for size, even after a touch edit.
+        if (event.shiftKey !== shiftHeld || (!event.shiftKey && sizeMode)) setArrowMode(false,event.shiftKey)
+        stepArrow(arrow)
+      } else if (drag.pixels && arrow.move === 'y' && !event.shiftKey) {
+        const delta = arrow.delta
         const y = snap('y',drag.position.y+delta)
         drag.y += (y-drag.position.y)*drag.pixels
         drag.position = {...drag.position,y}
@@ -797,6 +951,7 @@ const ring = new THREE.TorusGeometry(.56,.15,4,12)
 const highlight = new THREE.TorusGeometry(.56,.06,4,12)
 
 setupTelegram(() => {
+  if (libraryBack()) return
   const dialog = [...document.querySelectorAll('dialog[open]')].at(-1)
   if (dialog) dialog.close()
   else location.assign($('back').href)
@@ -815,15 +970,23 @@ refresh(true)
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('toggle',()=>{if(dialog.open)preview?.pulse(dialog)})
 }
-const source = new URLSearchParams(location.search).get('level')
-if (source) {
+const params = new URLSearchParams(location.search)
+const source = params.get('level')
+if (params.has('local')) {
+  try {
+    const entry = library.list().find(item=>item.id===params.get('local'))
+    if (entry) openSaved(entry)
+    else notice('Трасса не найдена на этом устройстве.')
+  } catch (error) { notice(error.message) }
+  history.replaceState(null,'','./editor.html'+location.hash)
+} else if (source) {
   await busy('Открываем трассу…', async () => {
     const {level} = await request('/' + encodeURIComponent(source))
     const error = validateLevel(level)
     if (error) throw new Error(error)
     $('back').href = './?level=' + encodeURIComponent(source) + (standalone && source==='map'?location.hash:'')
     if (JSON.stringify(level) !== JSON.stringify(state.level)) {
-      commit({level, index:1}, true)
+      commit({level, index:1, savedId:null}, true)
     }
     history.replaceState(null, '', './editor.html' + (standalone?'':location.hash))
   })

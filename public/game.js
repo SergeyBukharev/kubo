@@ -3,6 +3,8 @@ import {training} from './training.js'
 import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearWeb} from './physics.js'
 import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
 import {decodeMap} from './portable.js'
+import {newRoom} from './course-links.js'
+import {openLibrary,libraryBack} from './my-levels.js'
 import {setAudioActive,setMusic,selectMusic,setSound,sound} from './sfx.js'
 import {createScene} from './scene.js'
 import {previewMinutes} from './daylight.js'
@@ -19,7 +21,6 @@ const editorURL='./editor.html'+(preview===null?'':'?preview='+preview)
 const mapToken=standalone&&levelId==='map'?new URLSearchParams(location.hash.slice(1)).get('map'):null
 const mapHash=mapToken?'#map='+mapToken:''
 const recordKey='best.'+(mapToken||levelId)
-const newRoom=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()
 let room=testing?newRoom():query.get('room')?.toUpperCase()||launch?.[2]||'OPEN'
 const automatic=room==='OPEN'
 const builtIn=/^[1-3]$/.test(levelId)
@@ -97,6 +98,7 @@ function fail(reason){
 }
 function menu(){if(!failed)me?.finished?show('results','Финиш!'):show('options','Пауза')}
 function back(){
+  if(libraryBack())return true
   if(failed){telegram?.close();return !standalone}
   if(panel.open)close()
   else if(testing)location.href=editorURL
@@ -213,6 +215,7 @@ function courseMenu(){
   show('courses','Выбери трассу')
 }
 $('course').onclick=$('choose').onclick=courseMenu
+$('my-levels').onclick=()=>openLibrary()
 
 function friends(){
   if(standalone){

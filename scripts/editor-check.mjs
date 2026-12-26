@@ -76,8 +76,36 @@ async function check(browser, touch) {
     assert.equal(await page.inputValue('#y'),'2.5')
     await page.keyboard.press('ArrowDown')
     assert.deepEqual(await draft(),seed)
+    for(const [shortcut,field,expected] of [
+      ['ArrowLeft','x',-.5],['ArrowRight','x',.5],
+      ['Shift+ArrowLeft','w',5.5],['Shift+ArrowRight','w',6.5],
+      ['Shift+ArrowUp','d',6.5],['Shift+ArrowDown','d',5.5]
+    ]){
+      await page.keyboard.press(shortcut)
+      assert.deepEqual((await draft()).level.platforms[1],{...seed.level.platforms[1],[field]:expected},shortcut)
+      await page.keyboard.press('Control+z')
+      assert.deepEqual(await draft(),seed)
+    }
+    await page.focus('#x')
+    await page.keyboard.press('ArrowLeft')
+    assert.deepEqual(await draft(),seed,'Arrow keys in fields must not move an island')
+    await page.locator('#x').blur()
   }
   const press = selector => touch ? page.tap(selector) : page.click(selector)
+  await press('#move-right')
+  assert.equal((await draft()).level.platforms[1].x,.5)
+  await press('#move-left')
+  assert.deepEqual(await draft(),seed)
+  await press('#resize-mode')
+  assert.equal(await page.getAttribute('#resize-mode','aria-pressed'),'true')
+  await press('#move-right')
+  await press('#raise')
+  assert.deepEqual((await draft()).level.platforms[1],{...seed.level.platforms[1],w:6.5,d:6.5})
+  await page.screenshot({path:join(tmpdir(),touch?'kubo-touch-resize.png':'kubo-editor-resize.png')})
+  await press('#move-left')
+  await press('#lower')
+  assert.deepEqual(await draft(),seed)
+  await press('#move-mode')
   await press('#third-person')
   assert.equal(await page.getAttribute('#third-person','aria-pressed'),'true')
   assert.ok(await spawn.isHidden())
@@ -181,7 +209,7 @@ async function check(browser, touch) {
     for (const [width,height] of [[320,568],[540,320],[568,320],[640,360],[844,390]]) {
       await page.setViewportSize({width,height})
       await page.waitForFunction(()=>document.querySelector('#scene').clientWidth===innerWidth)
-      const blocked = await page.locator('.tools button:not(:disabled), #types button, #distance').evaluateAll(buttons =>
+      const blocked = await page.locator('.tools button:not(:disabled), #handles button:not(:disabled), #types button, #distance').evaluateAll(buttons =>
         buttons.filter(button => {
           const r = button.getBoundingClientRect()
           return !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -194,7 +222,7 @@ async function check(browser, touch) {
   }
   assert.deepEqual(errors,[])
   await page.close()
-  console.log(touch?'Touch':'Mouse','spawn, cameras, elevation, drag, undo, persistence and lighting OK')
+  console.log(touch?'Touch':'Mouse','spawn, cameras, shift-resize, arrows, drag, undo, persistence and lighting OK')
 }
 
 let browser
