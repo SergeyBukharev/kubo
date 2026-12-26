@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Each player slot keeps its pullover and scarf colors across all three skins.
+// Each player slot keeps its pullover and scarf colors across skins.
 const palettes = [
   ['#398a83','#ffdd98','#eb5455'], ['#477dd8','#ffe8b2','#ffab47'],
   ['#dc749a','#ffdaac','#9a4483'], ['#558c55','#fff2aa','#f3a348'],
@@ -9,6 +9,7 @@ const palettes = [
 ];
 export const runnerColors = palettes.map(([color]) => color);
 const cream='#fff0d7', rose='#ff9d95', cocoa='#42232a', gold='#ffb849';
+const plum='#423078', iris='#7956c2', silk='#6dfff6';
 const { sin, cos, PI } = Math;
 const { lerp, clamp, damp } = THREE.MathUtils;
 
@@ -24,21 +25,34 @@ function createSkeleton(skin) {
 
   const hip = joint(null, 0, .404);
   const chest = joint(hip);
+  const spider = skin === 'spider';
   const head = joint(chest, 0, skin === 'rabbit' ? .446 : .466, -.012);
-  const eyes = joint(head, 0, skin === 'rabbit' ? .231 : .308);
+  const eyes = joint(head, 0, skin === 'rabbit' ? .231 : spider ? .377 : .308);
   eyes.name = 'eyes';
   const tail = joint(hip, 0, .067, .2);
-  tail.name = skin === 'human' ? 'satchel' : 'tail';
+  tail.name = skin === 'human' ? 'satchel' : spider ? 'abdomen' : 'tail';
   const limbs = [-1, 1].map(s => {
+    const side = s < 0 ? 'left' : 'right';
     const ear = skin === 'rabbit' ? joint(head, s * .192, .392, .016) : null;
-    if (ear) ear.name = s < 0 ? 'leftEar' : 'rightEar';
-    const shoulder = joint(chest, .343 * s, .319);
-    const elbow = joint(shoulder, 0, -.162);
-    elbow.name = s < 0 ? 'leftPaw' : 'rightPaw';
+    if (ear) ear.name = side + 'Ear';
+    const shoulder = joint(chest, .343 * s, .319, spider ? -.122 : 0);
+    const elbow = joint(shoulder, 0, spider ? -.216 : -.162);
+    elbow.name = side + 'Paw';
     const thigh = joint(hip, s * .149);
     const shin = joint(thigh, 0, -.14);
     const foot = joint(shin, 0, -.14);
-    return {s, ear, shoulder, elbow, thigh, shin, foot};
+    foot.name = side + 'Foot';
+    function spiderLeg(name, origin, bend, tip, direction, color) {
+      const base = joint(chest, ...origin);
+      const knee = joint(base, ...bend);
+      knee.name = side + name;
+      return {base, knee, tip, direction, color};
+    }
+    const legs = spider ? [
+      spiderLeg('HighLeg', [.23*s,.32,.113], [.438*s,.384,.106], [.154*s,-.293,.072], 1, silk),
+      spiderLeg('LowLeg', [.23*s,.105,.155], [.457*s,.087,.162], [.105*s,-.403,.126], -1, iris),
+    ] : [];
+    return {s, ear, shoulder, elbow, thigh, shin, foot, legs};
   });
   return {skin, bones, hip, chest, head, eyes, tail, limbs};
 }
@@ -51,7 +65,8 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   const origin = new THREE.Vector3();
   const pilot = skin === 'human';
   const rabbit = skin === 'rabbit';
-  const fur = rabbit ? '#fffaff' : cream;
+  const spider = skin === 'spider';
+  const fur = rabbit ? '#fffaff' : spider ? plum : cream;
   const navy = '#283354', leather = '#96492c', peach = '#ffbc8c';
 
   function stamp(bone, color, shape, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -72,13 +87,17 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
 
   function puff(bone, color, x, y, z, w, h, d, rz = 0, ry = 0) {
     const size = Math.max(w, h, d);
-    const sphere = new THREE.SphereGeometry(.5, size < .2 ? 4 : size < .4 ? 6 : 8, size < .4 ? 3 : 4).scale(w, h, d);
+    const sphere = new THREE.SphereGeometry(.5, size < .31 ? 4 : 6, size < .13 ? 2 : size < .4 ? 3 : 4).scale(w, h, d);
     stamp(bone, color, sphere, x, y, z, 0, ry, rz);
   }
 
   // Printed details have a single front face so highlights stay clear at game scale.
   function patch(bone, color, x, y, z, w, h, ry = 0, rz = 0, sides = 8) {
     const shape = new THREE.CircleGeometry(.5 / cos(PI / sides), sides, PI / sides);
+    // Fan from the rim, saving two triangles on every flat detail.
+    const indices = [];
+    for (let j = 2; j < sides; j++) indices.push(1, j, j + 1);
+    shape.setIndex(indices);
     shape.scale(w, h, 1);
     stamp(bone, color, shape, x, y, z, 0, PI + ry, rz);
   }
@@ -110,14 +129,14 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
 
   function cord(bone, color, points, radius, steps = points.length - 1) {
     const path = new THREE.CatmullRomCurve3(points.map(v => new THREE.Vector3(...v)));
-    stamp(bone, color, new THREE.TubeGeometry(path, steps, radius, radius < .05 ? 4 : 6, false), 0, 0, 0);
+    stamp(bone, color, new THREE.TubeGeometry(path, steps, radius, 4, false), 0, 0, 0);
   }
 
   function kittenHead() {
     profile(head, cream, [
       [-.029, 0, 0], [.02, .403, .315], [.133, .551, .405],
       [.32, .59, .437], [.544, .524, .38], [.691, .335, .228], [.755, 0, 0]
-    ], 12);
+    ], 10);
     for (const s of [-1, 1]) {
       profile(head, cream, [
         [.403, .18, .155, .344*s], [.59, .179, .151, .373*s],
@@ -138,7 +157,7 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     profile(head, fur, [
       [-.018,0,0], [.026,.376,.279], [.15,.5,.36],
       [.284,.502,.364], [.44,.426,.305], [.557,.234,.175], [.586,0,0]
-    ], 12);
+    ], 10);
     for (const {s, ear} of limbs) {
       // The near ear tips gently out while the other stands almost upright.
       const tilt = s < 0 ? -.057 : .113;
@@ -166,13 +185,13 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
       [-.012,0,0,0,-.025],[.04,.37,.267,0,-.059],
       [.158,.46,.333,0,-.06],[.315,.484,.354,0,-.06],
       [.526,.418,.301,0,-.041],[.66,0,0]
-    ], 12);
+    ], 10);
     profile(head, orange, [
       [.414,.467,.412],[.453,.523,.466],[.61,.528,.466],
       [.697,.487,.431],[.832,.317,.28],[.88,0,0]
-    ], 12);
-    profile(head, navy, [[.489,.546,.488],[.616,.546,.488]], 12);
-    profile(head, cream, [[.663,.517,.46],[.715,.487,.431]], 12);
+    ]);
+    profile(head, navy, [[.489,.546,.488],[.616,.546,.488]]);
+    profile(head, cream, [[.663,.517,.46],[.715,.487,.431]]);
     puff(head, leather, 0,.557,.482, .213,.159,.045);
     puff(head, gold, 0,.558,.506, .105,.069,.018);
     puff(head, hair, -.094,.471,-.383, .354,.128,.132,.25);
@@ -187,7 +206,7 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
       patch(head, '#fc8e77',s*.297,.192,-.322, .133,.061,-s*.57);
       patch(head, hair, s*.176,.38,-.38, .122,.032,-s*.2,-s*.101,4);
       const tilt = -s*.33;
-      const frame = new THREE.CylinderGeometry(.5, .52, .143, 8, 1, false, PI/8);
+      const frame = new THREE.CylinderGeometry(.5, .52, .143, 8, 1, true, PI/8);
       frame.scale(.493, 1, .362);
       stamp(head, navy, frame, s*.211,.58,-.455, -PI/2,tilt);
       patch(head, gold, s*.235,.58,-.53, .404,.289,tilt);
@@ -200,7 +219,37 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
       [.041,.139,-.381],[.102,.188,-.385]], .022);
   }
 
-  if (pilot) pilotHead();
+  function spiderHead() {
+    const ink = '#221743';
+    profile(head, plum, [
+      [-.035,0,0],[.043,.401,.285],[.23,.562,.418],
+      [.468,.605,.478],[.691,.514,.39],[.826,.317,.25],[.88,0,0]
+    ], 10);
+    for (const s of [-1,1]) {
+      const turn = -s*.269;
+      const rim = new THREE.CylinderGeometry(.5,.56,.166,8,1,false,PI/8).scale(.352,1,.382);
+      stamp(eyes, ink, rim, s*.184,0,-.375, -PI/2,turn);
+      patch(eyes, silk, s*.206,0,-.459, .306,.33,turn);
+      patch(eyes, ink, s*.208,.009,-.47, .22,.245,turn);
+      patch(eyes, '#ffffff', s*.21-.036,.067,-.477-.009*s, .093,.097,turn,0,4);
+      patch(eyes, '#b29bff', s*.211+.04,-.045,-.48+.01*s, .051,.051,turn,0,4);
+      puff(head, silk, s*.324,.633,-.322, .131,.125,.103);
+      patch(head, rose, s*.366,.186,-.32, .139,.064,-s*.55);
+      profile(head, cream, [[.091,0,0,s*.091,-.378],[.17,.036,.04,s*.081,-.401]], 4);
+    }
+    cord(head, '#ffbcca', [[-.118,.185,-.4],[-.047,.127,-.392],[.047,.127,-.392],[.118,.185,-.4]], .019);
+    // A four-pointed silk star faces the chase camera.
+    puff(head, iris, 0,.483,.433, .526,.619,.137);
+    stamp(head, silk, new THREE.OctahedronGeometry(1).scale(.09,.252,.034), 0,.487,.493);
+    stamp(head, silk, new THREE.OctahedronGeometry(1).scale(.192,.087,.034), 0,.487,.493);
+    puff(head, '#ffffff', 0,.487,.524, .128,.166,.041);
+    for (const s of [-1,1]) {
+      puff(head, silk, s*.33,.488,.373, .108,.14,.102);
+    }
+  }
+
+  if (spider) spiderHead();
+  else if (pilot) pilotHead();
   else if (rabbit) rabbitHead();
   else kittenHead();
 
@@ -214,10 +263,10 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     [-.02,.291,.24],[.01,.351,.275],[.062,.361,.28]
   ]);
   cord(chest, shade(suit,.28), [[0,-.004,-.257],[0,.124,-.291],[0,.211,-.304],[0,.353,-.276],[0,.437,-.237]], .016);
-  puff(chest, gold, 0, .305, -.29, .044, .087, .033);
-  puff(chest, shade(suit,.34), -.184, .202, -.253, .175, .166, .034, 0, .42);
+  patch(chest, gold, 0, .305, -.306, .044, .087, 0, 0, 4);
+  patch(chest, shade(suit,.34), -.184, .202, -.26, .175, .166, .42);
   for(const s of [-1,1]) {
-    puff(chest, accent, -.184+s*.019, .205, -.276-s*.009, .065, .094, .023, -.63*s, .42);
+    patch(chest, accent, -.184+s*.019, .205, -.276-s*.009, .065, .094, .42, -.63*s, 6);
   }
   profile(chest, shade(suit,.4), [[.286,.28,.245,0,.065],
     [.359,.376,.322,0,.023],[.451,.354,.289,0,.027]]);
@@ -226,7 +275,11 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   puff(chest, accent, -.338, .313, .247, .128, .295, .083, -.78);
   puff(chest, accent, -.234, .283, .292, .122, .279, .077, .19);
 
-  if (pilot) {
+  if (spider) {
+    puff(tail, plum, 0,.163,.162, .593,.458,.503);
+    puff(tail, iris, 0,.171,.328, .446,.291,.186);
+    puff(tail, silk, 0,.193,.405, .151,.171,.085);
+  } else if (pilot) {
     puff(tail, navy, 0,.081,.102, .518,.419,.271);
     puff(tail, leather, 0,.086,.147, .481,.36,.257);
     stamp(tail, cream, new THREE.BoxGeometry(.261,.15,.025), 0,.093,.267);
@@ -245,15 +298,21 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     puff(tail, cream, .47,.329,.253, .164,.164,.164);
   }
 
-  for(const {s,shoulder,elbow,thigh,shin,foot} of limbs) {
-    puff(shoulder, suit, 0,-.078,0, .228,.329,.258);
+  for(const {shoulder,elbow,thigh,shin,foot,legs} of limbs) {
+    for (const {base,knee,tip,color} of legs) {
+      cord(base, plum, [[0,0,0],knee.position.toArray()], .078);
+      puff(knee, iris, 0,0,0, .208,.191,.201);
+      cord(knee, plum, [[0,0,0],tip], .068);
+      puff(knee, color, ...tip, .158,.174,.158);
+    }
+    puff(shoulder, suit, 0,spider ? -.114 : -.078,0, .228,spider ? .397 : .329,.258);
     puff(elbow, suit, 0,-.035,0, .224,.254,.246);
     profile(elbow, shade(suit,.59), [[-.157,.085,.093],[-.14,.113,.116],[-.107,.116,.121]], 6);
     profile(elbow, trim, [[-.107,.116,.121],[-.067,.115,.123]], 6);
-    puff(elbow, pilot ? peach : fur, 0,-.191,-.006, .213,.207,.219);
+    puff(elbow, spider ? silk : pilot ? peach : fur, 0,-.191,-.006, .213,.207,.219);
     puff(thigh, pilot ? navy : fur, 0,-.067,0, .213,.268,.241);
     puff(shin, pilot ? navy : fur, 0,-.048,0, .207,.255,.225);
-    puff(foot, pilot ? leather : fur, 0,-.012,-.049, .249,.224,.333);
+    puff(foot, spider ? iris : pilot ? leather : fur, 0,-.012,-.049, .249,.224,.333);
     if (pilot) {
       profile(foot, gold, [[.047,.116,.121],[.097,.119,.125]], 6);
     } else {
@@ -285,7 +344,8 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
 // Keep CPU data only. Each player owns their GPU buffers and can leave independently.
 const templates = new Map();
 export function createRunner(colorIndex = 0, skin = 'cat') {
-  if (skin !== 'human' && skin !== 'rabbit') skin = 'cat';
+  const spider = skin === 'spider';
+  if (!spider && skin !== 'human' && skin !== 'rabbit') skin = 'cat';
   const root = new THREE.Group();
   const rig = createSkeleton(skin);
   const { bones, hip, chest, head, eyes, tail, limbs } = rig;
@@ -304,7 +364,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   mesh.castShadow = true;
   root.add(mesh);
 
-  let clock = 0, phase = 0, speed = 0, air = 0, cheer = 0;
+  let clock = 0, phase = 0, speed = 0, air = 0, cheer = 0, cast = 0, hang = 0;
   let onGround = true, leading = 1, landing = 1;
 
   function animate(dt, state) {
@@ -321,6 +381,10 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     onGround = grounded;
     air = damp(air, grounded ? 0 : 1, 25, dt);
     cheer = damp(cheer, finished ? 1 : 0, 11, dt);
+    if (spider) {
+      cast = damp(cast, state.webTarget >= 0 ? 1 : 0, 32, dt);
+      hang = damp(hang, state.hanging ? 1 : 0, 12, dt);
+    }
 
     const impact = grounded ? sin(PI * landing) * (1 - air) : 0;
     const run = speed * (1 - impact * 0.92);
@@ -330,7 +394,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     const breathe = sin(clock * 2.94);
     const celebration = sin(clock * 8.9);
     let support = 0;
-    for (const { s, ear, shoulder, elbow, thigh, shin, foot } of limbs) {
+    for (const { s, ear, shoulder, elbow, thigh, shin, foot, legs } of limbs) {
       if (ear) {
         ear.rotation.x = speed*.32 + rise*air*.24 - impact*.43 + .09*run*sin(phase*2+s*.5);
         ear.rotation.z = s*(.05*sin(clock*3.18+s*.2) - .17*air - .16*cheer);
@@ -361,6 +425,19 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       shoulder.rotation.z = s * (.215 + run * .1 + impact * .49 + air * (1.03 - rise * .28)
         + cheer * (1.92 + celebration * .18) + idle * .26 + wave * .69);
       elbow.rotation.x = .25 + run * .94 * (1-air) + .22 * air + .46 * cheer + idle * (.78 + tap * .32);
+      if (spider) {
+        shoulder.rotation.x = lerp(shoulder.rotation.x, 1.76+hang*1.28, cast);
+        shoulder.rotation.z = lerp(shoulder.rotation.z - s*idle*.26, (.42+hang*.39)*s, cast);
+        elbow.rotation.x = lerp(elbow.rotation.x, .14, cast);
+        elbow.scale.y = 1 + cast*.68;
+        for (const {direction, base, knee} of legs) {
+          const scuttle = direction * (run*forward + .19*tap*idle);
+          base.rotation.z = s*(.21*scuttle - .23*impact + .25*air + .36*cheer);
+          base.rotation.y = s*(.46*scuttle + .19*air);
+          knee.rotation.x = .49*scuttle - .56*air;
+          knee.rotation.z = s*(.17*breathe + .31*cheer);
+        }
+      }
     }
 
     hip.position.y = lerp(support + run * step * .103 + cheer * Math.max(0, celebration) * .09, .404, air);
@@ -373,13 +450,20 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     head.rotation.y = -chest.rotation.y*.78 + .139*sin(clock*1.34)*idle;
     head.rotation.z = -chest.rotation.z*.45 + .074*sin(clock*2.094)*idle;
     eyes.scale.y = 1 - .94 * Math.max(0,1-Math.abs(((clock+colorIndex*.43)%3.61) - 2.32)/.093);
-    if (skin === 'human') {
+    if (spider) {
+      tail.rotation.set(.09*breathe + .15*air, .14*stride*run, .13*celebration*cheer);
+    } else if (skin === 'human') {
       tail.rotation.copy(chest.rotation);
       tail.position.y = .067 + run*.021*sin(phase*2-.4);
     } else {
       tail.rotation.set(-.13 - .13*sin(clock*3.4) - .21*air, -.07 + .36*sin(clock*2.63) - .58*speed,
         .17*sin(clock*2.63) + .39*air + .06*run*stride);
     }
+  }
+
+  function webHand(out, side=1) {
+    // localToWorld refreshes the moving parents even before renderer.render().
+    return limbs[side].elbow.localToWorld(out.set(0, -.282, -.006));
   }
 
   function dispose() {
@@ -390,5 +474,5 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   }
 
   animate(0, {});
-  return { root, animate, dispose };
+  return { root, animate, webHand, dispose };
 }

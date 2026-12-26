@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // The overview needs a finer grid to pick small islands on a long course.
 export function rasterSize(w,h,overview=false){
-  const scale=Math.min(1,(overview?360:240)/Math.min(w,h),(overview?864:576)/Math.max(w,h))
+  const scale=Math.min(1,(overview?360:208)/Math.min(w,h),(overview?864:480)/Math.max(w,h))
   return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))]
 }
 
@@ -62,7 +62,7 @@ vec3 rgb555(vec3 rgb){
   vec2 p=floor(gl_FragCoord.xy);
   ivec2 cell=ivec2(mod(p,4.));
   float d=bias[3-cell.y][cell.x];
-  float grit=grain(p)*8.+grain(p+vec2(grainFrame,11.))*3.;
-  vec3 code=clamp(rgb*255.+d*1.4+grit,0.,255.);
+  float grit=grain(p)*11.+grain(p+vec2(grainFrame,11.))*4.;
+  vec3 code=clamp(rgb*255.+d*1.6+grit,0.,255.);
   return floor(code/8.)/31.;
 }`

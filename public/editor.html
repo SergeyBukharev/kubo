@@ -26,7 +26,7 @@
   <meta name="twitter:image" content="https://buharev.site/kubo/kubo-builder-x-v1.jpg">
   <meta name="twitter:image:alt" content="Конструктор KUBO Sky Run. Кот в жёлтой каске ставит остров с красным флагом на трассу.">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="icon" href="/island.svg" type="image/svg+xml">
+  <link rel="icon" sizes="48x48" href="/kubo-48.png" type="image/png">
   <link rel="stylesheet" href="/base.css">
   <link rel="stylesheet" href="/editor.css">
   <script type="importmap">
@@ -55,6 +55,7 @@
     <symbol id="left-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
     <symbol id="remove-icon" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m-9 0 1 13q0 2 2 2h6q2 0 2-2l1-13m-8 4v6m4-6v6"/></symbol>
     <symbol id="normal-icon" viewBox="0 0 24 24"><path d="m2 10 10-5 10 5-10 5-10-5v5l10 5 10-5v-5m-10 5v5"/></symbol>
+    <symbol id="ghost-icon" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M12 6l4 6-4 6-4-6Z"/></symbol>
     <symbol id="check-icon" viewBox="0 0 24 24"><path d="M5 21V4c5-3 9 3 15 0v10c-6 3-10-3-15 0"/></symbol>
     <symbol id="spring-icon" viewBox="0 0 24 24"><path d="m5 10 7-6 7 6m-14 6 7-6 7 6M4 21h16"/></symbol>
     <symbol id="ice-icon" viewBox="0 0 24 24"><path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M4 11l3-2-1-4m12 14-1-4 3-2M4 13l3 2-1 4M18 5l-1 4 3 2"/></symbol>
@@ -114,10 +115,11 @@
       </div>
       <div class="controls">
         <div id="types" class="options" role="group" aria-label="Тип платформы">
-          <button data-type="normal"><svg><use href="#normal-icon"/></svg>Обычная</button>
-          <button data-type="check"><svg><use href="#check-icon"/></svg>Чекпоинт</button>
+          <button data-type="normal" title="Обычная платформа"><svg><use href="#normal-icon"/></svg>Остров</button>
+          <button data-type="check" title="Контрольная точка"><svg><use href="#check-icon"/></svg>Флаг</button>
           <button data-type="spring"><svg><use href="#spring-icon"/></svg>Пружина</button>
           <button data-type="ice"><svg><use href="#ice-icon"/></svg>Лёд</button>
+          <button data-type="ghost" title="Паук может зацепиться паутиной. Стоять на призраке нельзя."><svg><use href="#ghost-icon"/></svg>Призрак</button>
         </div>
         <p id="fixed" hidden></p>
         <div id="fields">

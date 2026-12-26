@@ -41,9 +41,11 @@ const center=async(page,sel,id)=>{
 }
 async function layout(page){
   const broken=await page.evaluate(()=>{
-    const nodes=['course','refresh','party','menu','profile','editor','recenter','leap','stick'].map(id=>document.getElementById(id)).concat(document.querySelector('.stats'))
+    const nodes=['course','refresh','party','menu','profile','editor','recenter','leap','stick','web'].map(id=>document.getElementById(id)).concat(document.querySelector('.stats'))
     const rects=nodes.map(node=>({name:node.id||'stats',rect:node.getBoundingClientRect()})).filter(({rect:r})=>r.width>0)
     const bad=[]
+    const jump=document.querySelector('#leap').getBoundingClientRect()
+    if(jump.width&&jump.left<innerWidth*.68)bad.push('Jump must be within right thumb reach')
     for(const {rect:a,name} of rects){
       if(a.y<0||a.x<0||a.right>innerWidth+1||a.bottom>innerHeight+1)bad.push(name)
       for(const {rect:b,name:other} of rects)if(name!==other&&a.x<b.right&&b.x<a.right&&a.y<b.bottom&&b.y<a.bottom)bad.push(name+' × '+other)
@@ -77,7 +79,7 @@ try{
   })
   assert.equal(screen.aa,false)
   assert.equal(screen.filter,'pixelated')
-  assert.deepEqual([screen.width,screen.height],[414,240])
+  assert.deepEqual([screen.width,screen.height],[359,208])
   assert.ok(screen.codes.length>12,'Blank game screen')
   const rgb5=Array.from({length:32},(_,i)=>Math.round(i*255/31))
   assert.ok(screen.codes.every(value=>rgb5.includes(value)),'Unexpected colour outside RGB555')
@@ -158,10 +160,43 @@ try{
   await a.close()
   await b.bringToFront()
   await until(()=>b.locator('#count').textContent().then(s=>s==='1'),'Departed peer')
-  for(const [width,height] of [[320,568],[360,740],[375,812],[412,915],[640,360],[667,375],[844,390],[1024,768],[390,844]]){
+  await b.tap('#profile')
+  await b.tap('[data-skin="spider"]')
+  await b.tap('#wear')
+  await b.tap('#refresh')
+  for(const [width,height] of [[320,568],[360,740],[375,812],[412,915],[568,320],[640,360],[667,375],[844,390],[1024,768],[390,844]]){
     await b.setViewportSize({width,height})
     await layout(b)
   }
+  await b.setViewportSize({width:844,height:390})
+  await b.evaluate(()=>{
+    for(const key of ['left','right','bottom'])document.documentElement.style.setProperty('--tg-'+key,key==='bottom'?'21px':'44px')
+  })
+  await layout(b)
+  await b.screenshot({path:'qa/spider-landscape.png',scale:'css'})
+  const web=await center(b,'#web',4)
+  const kick=await center(b,'#leap',5)
+  const origin={x:345,y:155,id:3}
+  await touch('touchStart',origin)
+  await touch('touchMove',{...origin,x:440})
+  await touch('touchEnd')
+  const own=()=>mobile.states.at(-1)?.players?.find(p=>p.id===peerId)?.state
+  await touch('touchStart',web)
+  await until(()=>own()?.webTarget===11&&own().z< -7,'Hanging from the side route')
+  await b.waitForSelector('#web.attached')
+  await b.screenshot({path:'qa/spider-hang.png',scale:'css'})
+  await touch('touchStart',web,kick)
+  await until(()=>own()?.webTarget===-1&&own().vy>1,'Jumping off the thread')
+  await touch('touchEnd')
+  await b.tap('#refresh')
+  await until(()=>own()?.started===false,'Resetting the spider')
+  await b.keyboard.down('e')
+  await until(()=>own()?.webTarget===1,'Keyboard grappling onto solid ground')
+  await b.keyboard.up('e')
+  await until(()=>own()?.webTarget===-1,'Releasing the keyboard thread')
+  await b.evaluate(()=>document.documentElement.removeAttribute('style'))
+  await b.setViewportSize({width:390,height:844})
+  console.log('Touch web, ghost hang, jump release and keyboard web OK')
   console.log('Keyboard, room, settings, level selection and responsive layout OK')
   await b.tap('#editor')
   await b.waitForSelector('#marker')
@@ -180,7 +215,7 @@ try{
   await b.tap('#play')
   await ready(b)
   assert.equal(await b.textContent('#name'),level.name)
-  assert.equal(await b.locator('#avatar').getAttribute('src'),'/rabbit.png')
+  assert.equal(await b.locator('#avatar').getAttribute('src'),'/spider.png')
   await b.tap('#editor')
   await b.waitForSelector('#marker')
   await b.tap('#test')

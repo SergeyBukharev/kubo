@@ -89,12 +89,18 @@ dialog button,dialog a{font-size:16px;min-height:48px;border-radius:14px}
 #identity strong,#identity small{display:block}
 #nickname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:1000;font-size:19px}
 #personal{font-weight:750;color:#49637b}
-#choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:2px 0 13px}
-#choices button{display:flex;flex-direction:column;gap:7px;position:relative;background:#e5eff8;box-shadow:0 3px 0 #c8d8e9;border:2px solid transparent;padding:10px 5px;font-size:clamp(13px,3.7vw,16px);border-radius:18px}
+#choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px 0 13px}
+#choices button{display:flex;flex-direction:column;gap:6px;position:relative;background:#e5eff8;box-shadow:0 3px 0 #c8d8e9;border:2px solid transparent;padding:9px 2px;font-size:clamp(11px,3.6vw,15px);border-radius:16px}
 #choices button[aria-pressed=true]{background:#e1fbbb;box-shadow:0 3px 0 #87bd53;border-color:#a6df67}
 #choices img{width:100%;max-width:96px;aspect-ratio:1;object-fit:contain;border-radius:13px}
 #choices svg{background:#1a593b;color:white;border-radius:50%;width:23px;height:23px;padding:4px;position:absolute;top:4px;right:4px}
 #choices [aria-pressed=false] svg{display:none}
+body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.touch #webHint span{display:none}
+#webHint{font-size:14px;margin:0 0 10px;line-height:1.3}
+#web{position:absolute;right:calc(var(--right) + 2vw + var(--leap)*.26);bottom:calc(var(--mid) + var(--leap)*.5 + 14px);width:calc(var(--leap)*.8);height:calc(var(--leap)*.8);min-height:0;border-radius:50%;padding:0;touch-action:none;color:white;background:#7046ce;border:3px solid #e9dcff;box-shadow:0 4px 0 #452587,0 6px 14px #0d2a5c3d,inset 0 -4px 0 #5634ad}
+#web svg{width:65%;height:65%}
+#web.attached{background:#0e7678;border-color:#a0fffe;box-shadow:0 3px 0 #08515b}
+#web.held{transform:translateY(3px) scale(.96)}
 #roster img{width:30px;height:30px;background:#e3eefa;border-radius:50%;border:2px solid var(--player)}
 #online{display:block;font-size:14px;margin-top:5px}
 #leap{display:flex;flex-direction:column;gap:4px;padding:0}
@@ -184,9 +190,9 @@ dialog button,dialog a{font-size:16px;min-height:48px;border-radius:14px}
   .touch{--tool:clamp(44px,calc(var(--area)*.151),66px);--stick:clamp(88px,calc(var(--area)*.32),146px);--leap:clamp(66px,calc(var(--area)*.226),101px)}
   .touch #stickArea{width:38%}
   .touch #stick{left:calc(var(--left) + var(--area)*.013)}
-  .touch #leap{left:calc(var(--left) + var(--area)*.375);right:auto}
-  .touch #editor{right:calc(var(--right) + var(--area)*.013)}
-  .touch #recenter{right:calc(var(--right) + var(--area)*.2)}
+  .touch #leap{right:calc(var(--right) + var(--area)*.013)}
+  .touch #editor{right:calc(var(--right) + var(--area)*.44)}
+  .touch #recenter{right:calc(var(--right) + var(--area)*.263)}
 }
 @media(max-height:500px){
   :root{--pad:9px}
@@ -194,7 +200,28 @@ dialog button,dialog a{font-size:16px;min-height:48px;border-radius:14px}
   #message{top:24%}
   #course{max-width:180px}
 }
-@media(max-height:500px) and (min-width:720px) {
+@media(orientation:landscape) and (max-height:540px){
+  .touch{--stick:clamp(88px,28vh,136px);--leap:clamp(66px,21vh,98px);--tool:clamp(44px,13vh,58px)}
+  .touch #stickArea{width:34%;height:52%}
+  .touch #stick{left:calc(var(--left) + 4vw)}
+  .touch #leap{right:calc(var(--right) + 4vw)}
+  .touch #editor,.touch #recenter{bottom:var(--edge)}
+  .touch #editor{right:calc(var(--right) + var(--area)*.60)}
+  .touch #recenter{right:calc(var(--right) + var(--area)*.40 - var(--tool))}
+  .touch #web{right:calc(var(--right) + 4vw + var(--leap) + 12px);bottom:calc(var(--mid) - var(--leap)*.14)}
+  dialog{width:min(500px,calc(100% - var(--left) - var(--right)));padding:12px 16px;border-radius:18px}
+  dialog header{margin-bottom:5px}
+  #identity{display:none}
+  #choices{padding:0 0 8px}
+  #choices button{padding:4px;gap:3px;font-size:13px}
+  #choices img{max-width:clamp(40px,17vh,68px)}
+  #webHint{margin-bottom:6px;font-size:13px}
+  #wear{min-height:44px}
+}
+@media(orientation:landscape) and (max-width:540px){
+  .touch #web{right:calc(var(--right) + 4vw);bottom:calc(var(--mid) + var(--leap)*.5 + 10px)}
+}
+@media(max-height:540px) and (min-width:720px) {
   .stats{top:var(--top);left:50%;translate:-50% 0;height:46px}
   #course{max-width:calc(50vw - var(--left) - 120px)}
 }

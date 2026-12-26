@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {createRunner,runnerColors} from './runner.js'
 import {buildWorld} from './world.js'
-import {above} from './physics.js'
+import {above,selectAnchor,webPoint} from './physics.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
 import {createRetroView} from './retro.js'
@@ -29,6 +29,27 @@ export function createScene(canvas,level,preview=null){
   const runners=new Map()
   const disc=new T.PlaneGeometry(1.42,1.12).rotateX(-Math.PI/2)
   const shadow=new T.MeshBasicMaterial({map:shadowTexture(),transparent:true,opacity:.72,depthWrite:false})
+  const landing=new T.Mesh(new T.RingGeometry(.35,.48,12).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:0xffffd5,side:T.DoubleSide}))
+  const thread=new T.CylinderGeometry(.043,.055,1,5,1,true).rotateX(Math.PI/2).translate(0,0,.5)
+  const silk=new T.MeshBasicMaterial({color:0xeaffff})
+  // Frame the selected island without covering its ring or ghost crystal.
+  const anchor=new T.Group()
+  for(const outline of [true,false]){
+    const tip=outline?.68:.83,edge=outline?1.28:1.19,height=outline?.46:.29
+    const marker=new T.BufferGeometry()
+    marker.setAttribute('position',new T.Float32BufferAttribute([
+      -edge,-height,0, -tip,0,0, -edge,height,0,
+      edge,height,0, tip,0,0, edge,-height,0
+    ],3))
+    const arrows=new T.Mesh(marker,new T.MeshBasicMaterial({
+      color:outline?0x34215d:0x64fff3,transparent:true,depthWrite:false,depthTest:false
+    }))
+    arrows.renderOrder=outline?5:6
+    anchor.add(arrows)
+  }
+  const end=new T.Vector3()
+  scene.add(landing,anchor)
   const temp=new T.Vector3()
   const start=level.platforms[0]
   const follow=chaseCamera(camera,level.platforms)
@@ -103,7 +124,9 @@ export function createScene(canvas,level,preview=null){
     labels.append(tag)
     const blob=new T.Mesh(disc,shadow)
     scene.add(runner.root,blob)
-    const entity={runner,tag,blob,player}
+    const web=player.skin==='spider'?[new T.Mesh(thread,silk),new T.Mesh(thread,silk)]:null
+    if(web)scene.add(...web)
+    const entity={runner,tag,blob,player,web}
     runner.root.position.copy(player.state)
     runner.root.rotation.y=player.state.started?player.state.yaw:Math.PI
     runners.set(player.id,entity)
@@ -112,6 +135,7 @@ export function createScene(canvas,level,preview=null){
   function update(players){
     for(const [id,entity] of runners)if(!players.some(p=>p.id===id&&p.skin===entity.player.skin)){
       entity.runner.dispose()
+      if(entity.web)scene.remove(...entity.web)
       scene.remove(entity.blob)
       entity.tag.remove()
       runners.delete(id)
@@ -127,7 +151,8 @@ export function createScene(canvas,level,preview=null){
     follow(dt,me,yaw,tilt)
     world(time,camera,me.coins,me)
     let slot=0
-    for(const [id,{runner,player,blob,tag}] of runners){
+    anchor.visible=landing.visible=false
+    for(const [id,{runner,player,blob,tag,web}] of runners){
       const mine=id===self,p=mine?me:player.state
       const {position,rotation}=runner.root
       temp.set(p.x,p.y,p.z)
@@ -143,14 +168,41 @@ export function createScene(canvas,level,preview=null){
       rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*17))
       const overlap=!mine&&Math.hypot(position.x-me.x,position.z-me.z,position.y-me.y)<.68
       runner.root.visible=!overlap
-      if(!overlap)runner.animate(p.paused?0:dt,p)
+      const attached=web&&level.platforms[p.webTarget]
+      const hanging=attached?.type==='ghost'&&position.y<attached.y-1.6
+      if(!overlap)runner.animate(p.paused?0:dt,hanging?{...p,hanging}:p)
+      if(web){
+        if(attached)end.copy(webPoint(attached))
+        for(let side=0;side<2;side++){
+          const line=web[side]
+          line.visible=!overlap&&!!attached
+          if(!line.visible)continue
+          runner.webHand(line.position,side)
+          line.scale.z=line.position.distanceTo(end)
+          line.lookAt(end)
+        }
+        if(mine&&!p.finished&&!p.webHeld){
+          const block=level.platforms[selectAnchor(p,level,yaw)]
+          if(block){
+            anchor.visible=true
+            anchor.position.copy(webPoint(block))
+            anchor.position.y+=block.type==='ghost'?0:1
+            anchor.quaternion.copy(camera.quaternion)
+          }
+        }
+      }
       let floor=-Infinity
       for(const block of level.platforms)
-        if(block.y<=position.y+.21&&block.y>floor&&above(position.x,position.z,block))floor=block.y
+        if(block.type!=='ghost'&&block.y<=position.y+.21&&block.y>floor&&above(position.x,position.z,block))floor=block.y
       blob.visible=!overlap&&Number.isFinite(floor)
       if(blob.visible){
         blob.position.set(position.x,floor+.048,position.z)
         blob.scale.setScalar(Math.max(.6,1.09-(position.y-floor)*.09))
+        if(mine&&!p.grounded&&position.y-floor>.28){
+          landing.visible=true
+          landing.position.copy(blob.position)
+          landing.position.y+=.012
+        }
       }
       tag.hidden=true
       if(!mine&&!overlap){

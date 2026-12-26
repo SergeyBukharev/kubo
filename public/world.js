@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch,random} from './geometry.js'
 import {createDaylight,localHour} from './daylight.js'
-import {hasCoin} from './physics.js'
+import {hasCoin,webPoint} from './physics.js'
 const pi=Math.PI
 const themes=[
   {grass:0x90db48,lip:0x54b633,
@@ -49,13 +49,62 @@ function islandMesh(batch){
   // texel density as the ground. Coordinates are already in world space.
   const {position,normal}=mesh.geometry.attributes
   const uv=new T.BufferAttribute(new Float32Array(position.count*2),2)
-  const scale=10/terrain.map.image.width
+  const scale=6/terrain.map.image.width
   for(let i=0;i<position.count;i++){
     const nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i))
     const top=ny>=nx&&ny>=nz
     const u=top||nz>=nx?position.getX(i):position.getZ(i)
     const v=top?position.getZ(i):position.getY(i)
     uv.setXY(i,u*scale,v*scale)
+  }
+  mesh.geometry.setAttribute('uv',uv)
+  return mesh
+}
+
+// The same pixel tile is readable from above and below. Its corners repeat
+// along the thin side walls so a distant anchor is visible even edge-on.
+function phantomTile(){
+  const size=32,data=new Uint8Array(size*size*4)
+  const white=[255,255,255,255],cyan=[81,251,255,255],ink=[57,35,183,228]
+  for(let row=0;row<size;row++)for(let col=0;col<size;col++){
+    const u=Math.min(col,size-1-col),v=Math.min(row,size-1-row)
+    const edge=Math.min(u,v),along=Math.max(u,v)
+    const ring=u+v
+    let pixel=(u+v)%2?[83,27,232,133]:[59,63,246,74]
+    if(u===v||ring===18||ring===24)pixel=[122,231,255,188]
+    if(edge===2||ring===23)pixel=ink
+    if(edge<2)pixel=along<7||along>13?cyan:ink
+    if(edge===0&&along<7)pixel=white
+    data.set(pixel,4*(row*size+col))
+  }
+  const map=new T.DataTexture(data,size,size)
+  map.colorSpace=T.SRGBColorSpace
+  map.needsUpdate=true
+  return map
+}
+const phantom=new T.MeshBasicMaterial({
+  map:phantomTile(),vertexColors:true,transparent:true,depthWrite:false
+})
+function ghostMesh(platform){
+  const {x,y,z,w,d}=platform
+  const b=new Batch()
+  b.box(0xffffff,x,y-.15,z,w,.3,d)
+  const wallVertices=b.positions.length/3
+  // The diamond samples the opaque white corner texel at UV (0, 0).
+  const r=Math.min(.52,Math.min(w,d)*.16),mid=webPoint(platform).y
+  const rim=[[x-r,mid,z],[x,mid,z+r],[x+r,mid,z],[x,mid,z-r]]
+  for(let i=0;i<4;i++){
+    const p=rim[i],q=rim[(i+1)%4]
+    b.triangle(p,q,[x,mid+r*1.45,z],i%2?0x33f6ff:0xf3ffff)
+    b.triangle(q,p,[x,mid-r*1.45,z],i%2?0x4322b7:0x646bff)
+  }
+  const mesh=b.mesh(phantom)
+  const {position,normal}=mesh.geometry.attributes
+  const uv=new T.BufferAttribute(new Float32Array(position.count*2),2)
+  for(let i=0;i<wallVertices;i++){
+    const u=(position.getX(i)-x)/w+.5,v=(position.getZ(i)-z)/d+.5
+    if(normal.getY(i))uv.setXY(i,u,v)
+    else uv.setXY(i,normal.getZ(i)?u:v,(y-position.getY(i))*.5)
   }
   mesh.geometry.setAttribute('uv',uv)
   return mesh
@@ -74,7 +123,7 @@ function tree(b,x,y,z,h,p,theme) {
     return
   }
   for(let j=0;j<3;j++)
-    b.cyl(j===2&&theme===1?0xf6fdff:j===0?p.tree:p.leaf,x,y+h*(.46+j*.186),z,0,h*(.305-.048*j),h*.47,6,0,j*.38)
+    b.cyl(j===2&&theme===1?0xf6fdff:j===0?p.tree:p.leaf,x,y+h*(.46+j*.186),z,0,h*(.325-.048*j),h*.47,5,0,j*.38)
 }
 
 function land(b,x,y,z,w,d,p,theme,r,depth=1){
@@ -83,10 +132,10 @@ function land(b,x,y,z,w,d,p,theme,r,depth=1){
   b.slab(x,y-.24,z,w*.963,d*.963,.19,c,.988,p.soil)
   b.slab(x,y-.43,z,w*.929,d*.929,.59*depth,c,.9,p.rock)
   b.slab(x,y-.43-.59*depth,z,w*.818,d*.818,.49*depth,c,.71,p.dark)
-  for(let i=0;i<6;i++){
-    const u=i*pi/3
+  for(let i=0;i<5;i++){
+    const u=i*2*pi/5
     const h=(.5+r()*.93)*depth
-    b.ball(i%2?p.dark:p.rock,x+w*.265*Math.sin(u),y-.45-depth*.65-h*.55,z+d*.27*Math.cos(u),w*.163,h,d*.162,.1,u)
+    b.ball(i%2?p.dark:p.rock,x+w*.25*Math.sin(u),y-.45-depth*.65-h*.55,z+d*.25*Math.cos(u),w*.22,h,d*.22,.1,u)
   }
   for(let i=0;i<4;i++){
     b.ball(i%2?p.rock:p.dark,x+(r()-.5)*w*.75,y-(1.8+r()*1.4)*depth,z+(r()-.5)*d*.73,.1+r()*.20,.14+r()*.20,.17,.3,i)
@@ -183,8 +232,8 @@ function landscape(scene,p,theme,level,animations){
     cloud(dx+(r()-.5)*16,base-6-r()*3,z,2.6+r()*1.2)
     for(let k=-1;k<=1;k+=2)cloud(dx+k*(9+r()*18),base-3-r()*4,z+6,1.7+r()*2)
   }
-  const bank=new T.InstancedMesh(new T.SphereGeometry(1,6,4),
-    new T.MeshLambertMaterial({color:0xd8e8ff,emissive:0x51669a}),puffs.length)
+  const bank=new T.InstancedMesh(new T.IcosahedronGeometry(1.1),
+    new T.MeshLambertMaterial({color:0xd8e8ff,emissive:0x51669a,flatShading:true}),puffs.length)
   puffs.forEach((matrix,i)=>bank.setMatrixAt(i,matrix))
   animations.push(t=>bank.position.x=3*Math.sin(t*.052))
   // Decorative islands never intersect the playable route, including custom maps.
@@ -208,7 +257,7 @@ function landscape(scene,p,theme,level,animations){
   for(let z=dz-35;z>end-34;z-=17){
     for(const n of [-1,1]) island(dx+n*(17+8*r()),dy-2+r()*10,z+r()*6,8+r()*6,r()>.71)
   }
-  balloon(scene,dx+10,dy+6.7,dz-21,2.05,0xff3d43,animations)
+  balloon(scene,dx+16,dy+6.7,dz-21,2.05,0xff3d43,animations)
   balloon(scene,dx-11.5,dy+7.8,dz-29,1.36,0xff982a,animations)
   balloon(scene,dx-29,dy+13,dz-59,2.3,0x7439dd,animations)
   balloon(scene,dx+20,dy+6,dz-71,2.6,0xff652b,animations)
@@ -224,15 +273,15 @@ function chevrons(b,x,y,z,s,tint,dy=0){
 function decor(b,x,y,z,w,d,p,theme,r,home){
   for(const side of [-1,1]){
     const edge=x+side*(w/2-.38)
-    for(let n=0;n<(home?16:3);n++){
+    for(let n=0;n<(home?12:2);n++){
       const u=edge-side*r()*.47,v=z+(r()-.5)*(d-1)
       if(home&&n%3===1&&theme!==1){
         const h=.18+r()*.26
         b.box(p.tree,u,y+h/2,v,.042,h,.042)
         const petal=n%2===1?0xfffdde:0xff5c45
-        for(let i=0;i<5;i++){
-          const a=i*2*pi/5
-          b.ball(petal,u+.09*Math.sin(a),y+h+.085*Math.cos(a),v,.07,.074,.067)
+        for(let i=0;i<4;i++){
+          const a=i*pi/2
+          b.ball(petal,u+.09*Math.sin(a),y+h+.085*Math.cos(a),v,.09,.09,.07)
         }
         b.ball(0xffb613,u,y+h,v+.04,.073)
       }else for(let k=-1;k<=1;k++){
@@ -282,6 +331,7 @@ function gold(){
   return b.mesh(new T.MeshLambertMaterial({vertexColors:true,emissive:0x955300}))
 }
 export function platformMesh(v,theme=0,r=random(7)){
+  if(v.type==='ghost')return ghostMesh(v)
   const p=themes[theme]
   const b=new Batch()
   const {x,y,z,w,d,type}=v
@@ -294,16 +344,16 @@ export function platformMesh(v,theme=0,r=random(7)){
   if(home&&d>=6&&w>=6) for(const k of [-1,1])chevrons(b,x+k*w*.192,y,z-d*.33,.66,theme===1?0x4192dc:0xffffcd)
   if(check){
     const s=Math.min(w,d)*.34
-    b.cyl(0xffffff,x,y+.016,z,s,s,.03,12)
-    b.cyl(0x00bbb0,x,y+.04,z,s*.9,s*.9,.03,12)
+    b.cyl(0xffffff,x,y+.016,z,s,s,.03,8)
+    b.cyl(0x00bbb0,x,y+.04,z,s*.9,s*.9,.03,8)
     chevrons(b,x,y+.055,z,s*.57,0xe5fffc)
     flag(b,x-w*.33,y,z-d*.22)
   }
   if(spring){
     const s=Math.min(w,d)*.44
-    b.cyl(0x333670,x,y+.04,z,s,s,.12,12)
-    b.cyl(0xff3c80,x,y+.12,z,s*.91,s*.91,.09,12)
-    b.cyl(0x512cb8,x,y+.18,z,s*.81,s*.81,.05,12)
+    b.cyl(0x333670,x,y+.04,z,s,s,.12,8)
+    b.cyl(0xff3c80,x,y+.12,z,s*.91,s*.91,.09,8)
+    b.cyl(0x512cb8,x,y+.18,z,s*.81,s*.81,.05,8)
     chevrons(b,x,y+.21,z,.67*s,0xffea59)
   }
   if(type==='finish')gateway(b,x,y,z,w)
@@ -316,6 +366,7 @@ function nightLights(scene,level){
   const light=(x,y,z,d)=>{points.push(x,y,z);sizes.push(d)}
   for(const p of level.platforms){
     const {x,y,z,w,d,type}=p
+    if(type==='ghost')continue
     for(const side of [-1,1]){
       if(type==='start'&&w>=6&&d>=6){
         for(let i=-1;i<=1;i++)light(x+side*(w/2-.38),y+1.035,z+Math.min(2,d*.26)*i-.5,1.29)
@@ -364,11 +415,16 @@ export function buildWorld(scene,level,renderer,preview=null){
   const lamps=nightLights(scene,level)
   let hour=preview??localHour(),nextCheck=0
   const ring=gold(),rings=new Map()
+  const ghosts=[]
   for(const [i,v] of level.platforms.entries()){
     const {x,y,z}=v
     const ground=platformMesh(v,theme,r)
-    ground.castShadow=ground.receiveShadow=true
+    ground.castShadow=ground.receiveShadow=v.type!=='ghost'
     scene.add(ground)
+    if(v.type==='ghost'){
+      ground.material=phantom.clone()
+      ghosts.push([ground,v])
+    }
     if(hasCoin(v)){
       const m=ring.clone()
       m.position.set(x,y+1.17,z)
@@ -385,6 +441,11 @@ export function buildWorld(scene,level,renderer,preview=null){
     lighting.update(camera,hour,theme,me)
     lamps(1-lighting.day,renderer.domElement.height)
     ring.material.emissiveIntensity=1+(1-lighting.day)*1.8
+    // A translucent pad should never mask the spider hanging under it.
+    for(const [mesh,v] of ghosts){
+      const near=Math.max(Math.abs(me.x-v.x)-v.w/2,Math.abs(me.z-v.z)-v.d/2)
+      mesh.material.opacity=.22+.78*T.MathUtils.clamp(Math.max(near,me.y-v.y+1),0,1)
+    }
     for(const [i,m] of rings){
       m.visible=!coins.includes(i)
       m.position.y=level.platforms[i].y+1.19+.105*Math.sin(2.25*time+i)

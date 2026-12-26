@@ -14,8 +14,8 @@
   <meta property="og:url" content="https://buharev.site/kubo/">
   <meta property="og:title" content="3D-паркур над облаками">
   <meta property="og:description" content="Собери все кольца на трёх трассах или построй свою и отправь друзьям. Кто доберётся до финиша быстрее?">
-  <meta property="og:image" content="https://buharev.site/kubo/kubo-sky-run-v1.jpg">
-  <meta property="og:image:secure_url" content="https://buharev.site/kubo/kubo-sky-run-v1.jpg">
+  <meta property="og:image" content="https://buharev.site/kubo/kubo-sky-run-v2.jpg">
+  <meta property="og:image:secure_url" content="https://buharev.site/kubo/kubo-sky-run-v2.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -23,10 +23,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="KUBO Sky Run — 3D-паркур над облаками">
   <meta name="twitter:description" content="Собери все кольца на трёх трассах или построй свою и отправь друзьям. Кто доберётся до финиша быстрее?">
-  <meta name="twitter:image" content="https://buharev.site/kubo/kubo-sky-run-x-v1.jpg">
+  <meta name="twitter:image" content="https://buharev.site/kubo/kubo-sky-run-x-v2.jpg">
   <meta name="twitter:image:alt" content="KUBO Sky Run. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="icon" href="/island.svg">
+  <link rel="icon" sizes="48x48" href="/kubo-48.png" type="image/png">
   <link rel="stylesheet" href="/base.css">
   <link rel="stylesheet" href="/game.css">
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>
@@ -43,6 +43,7 @@
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="jump" viewBox="0 0 24 24"><path stroke-width="3.1" d="m5 11 7-7 7 7M5 20l7-7 7 7"/></symbol>
+    <symbol id="webIcon" viewBox="0 0 24 24"><path stroke-width="1.55" d="M12 1v22M1 12h22M4 4l16 16M4 20 20 4M12 3Q15 6 19 5Q18 9 21 12Q18 15 19 19Q15 18 12 21Q9 18 5 19Q6 15 3 12Q6 9 5 5Q9 6 12 3ZM12 7l3.5 1.5L17 12l-1.5 3.5L12 17l-3.5-1.5L7 12l1.5-3.5Z"/></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path stroke-width="3" d="m4 12 5 5 11-11"/></symbol>
     <symbol id="aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1"/></symbol>
     <symbol id="share" viewBox="0 0 24 24"><path d="M12 4v11m-5-6 5-5 5 5M4 14v6h16v-6"/></symbol>
@@ -67,6 +68,7 @@
       <div id="keys" class="glass">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Бег</span>
         <span><kbd>Пробел</kbd> Прыжок ×2</span>
+        <span id="webKey"><kbd>E</kbd> Паутина</span>
         <span><svg><use href="#mouse"/></svg> Обзор</span>
         <span><kbd>R</kbd> Возврат</span>
       </div>
@@ -74,6 +76,7 @@
     </div>
     <div id="touch">
       <div id="stickArea"><div id="stick"><div id="knob"></div></div></div>
+      <button id="web" aria-label="Удерживайте, чтобы зацепиться паутиной"><svg><use href="#webIcon"/></svg></button>
       <button class="lime" id="leap" aria-label="Прыжок. Нажмите ещё раз в воздухе для двойного прыжка"><svg><use href="#jump"/></svg><span aria-hidden="true"><i></i><i></i></span></button>
     </div>
     <div id="status" class="glass" role="status">Загружаем острова…</div>
@@ -88,7 +91,9 @@
         <button data-skin="cat"><img src="/cat.png" draggable="false" alt="">Кот<svg><use href="#tick"/></svg></button>
         <button data-skin="human"><img loading="lazy" src="/human.png" draggable="false" alt="">Человек<svg><use href="#tick"/></svg></button>
         <button data-skin="rabbit"><img loading="lazy" src="/rabbit.png" draggable="false" alt="">Кролик<svg><use href="#tick"/></svg></button>
+        <button data-skin="spider"><img loading="lazy" src="/spider.png" draggable="false" alt="">Паук<svg><use href="#tick"/></svg></button>
       </div>
+      <p id="webHint">Наведи камеру на остров и удерживай <b>паутину</b><span> (E)</span>. На призрачном острове можно повиснуть. Прыжок отпустит нить.</p>
       <button id="wear" class="lime">Готово</button>
     </section>
     <section id="options" hidden>

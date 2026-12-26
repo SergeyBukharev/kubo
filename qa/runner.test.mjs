@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Color, Group } from 'three';
+import { Box3, Color, Group, Vector3 } from 'three';
 import { createRunner, runnerColors } from '../public/runner.js';
 
 function bounds(runner) {
@@ -40,18 +40,67 @@ test('the rabbit ears follow a jump and the pilot has no animal ears or tail', (
   pilot.dispose();
 });
 
+test('the spider scuttles on eight moving limbs and blinks', () => {
+  const model = createRunner(0, 'spider');
+  const limbs = ['left', 'right'].flatMap(side =>
+    ['Paw', 'Foot', 'HighLeg', 'LowLeg'].map(name => model.root.getObjectByName(side + name)));
+  assert.ok(limbs.every(limb => limb?.isBone));
+  const initial = limbs.map(limb => limb.parent.quaternion.clone());
+  const eyes = model.root.getObjectByName('eyes');
+  let blinked = false;
+  for (let i = 0; i < 150; i++) {
+    model.animate(1 / 60, { grounded: true, vz: -7 });
+    if (eyes.scale.y < .28) blinked = true;
+  }
+  assert.ok(blinked);
+  assert.ok(limbs.every((limb, i) => limb.parent.quaternion.angleTo(initial[i]) > .01));
+  model.dispose();
+});
+
+test('the web starts at the extended spider hand before the scene renders', () => {
+  const model = createRunner(0, 'spider');
+  const scene = new Group();
+  scene.add(model.root);
+  const rest = model.webHand(new Vector3());
+  const target = new Vector3();
+  for (let i = 0; i < 10; i++) model.animate(1 / 60, { webTarget: 0 });
+  assert.equal(model.webHand(target), target);
+  assert.ok(target.z < rest.z - .26);
+  assert.ok(target.z < -.46, 'the web clears the body');
+  // Compare with the rendered mesh, so a shifted socket can't leave a floating web.
+  const [mesh] = model.root.children;
+  model.root.updateMatrixWorld(true);
+  const point = new Vector3();
+  let nearest = Infinity;
+  for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+    mesh.getVertexPosition(i, point);
+    nearest = Math.min(nearest, target.distanceTo(point));
+  }
+  assert.ok(nearest < .03, 'the web touches the mitten');
+  const localTip = target.clone();
+  scene.position.set(1, 2, 3);
+  model.root.position.set(2, 3, -5);
+  model.root.rotation.y = Math.PI / 2;
+  model.webHand(target);
+  const expected = new Vector3(3 + localTip.z, 5 + localTip.y, -2 - localTip.x);
+  assert.ok(expected.distanceTo(target) < 1e-6);
+  for (let i = 0; i < 15; i++) model.animate(1 / 60, { webTarget: -1 });
+  assert.ok(model.webHand(target).x > expected.x + .18);
+  model.dispose();
+});
+
 test('runners spawn with feet on the platform and matching player height', () => {
   assert.equal(new Set(runnerColors).size, 8);
   for (const [i, color] of runnerColors.entries()) {
     assert.match(color, /^#[0-9a-f]{6}$/i);
-    for (const skin of ['cat', 'rabbit', 'human']) {
+    for (const skin of ['cat', 'rabbit', 'human', 'spider']) {
       const model = createRunner(i, skin);
       assert.ok(model.root instanceof Group);
       assert.equal(model.root.children.length, 1);
       const mesh = model.root.children[0];
       assert.ok(mesh.isSkinnedMesh && !Array.isArray(mesh.material), skin);
       const triangles = mesh.geometry.index.count / 3;
-      assert.ok(triangles > 0 && triangles <= 1800, `${skin} has ${triangles} triangles`);
+      assert.ok(triangles > 0 && triangles <= 1350, `${skin} has ${triangles} triangles`);
       const { min, max } = bounds(model);
       assert.ok(Math.abs(min.y) < 0.002, `${skin} feet at ${min.y}`);
       assert.ok(Math.abs(max.y - 1.75) < 0.01, `${skin} height ${max.y}`);

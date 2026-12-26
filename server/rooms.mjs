@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import { TICK, createPlayer, resetPlayer, respawn, stepPlayer } from '../public/physics.js';
+import { playableLevel } from '../public/levels.js';
 
 const CAPACITY = 8;
-const SKINS = new Set(['cat', 'human', 'rabbit']);
-const idle = seq => ({ x: 0, z: 0, jump: false, held: false, presses: 0, seq });
+const SKINS = new Set(['cat', 'human', 'rabbit', 'spider']);
+const idle = seq => ({ x: 0, z: 0, jump: false, held: false, presses: 0, seq,
+  web: false, webDown: false, pressAim: null, aim: 0 });
 
 function canUpgrade(req) {
   if (req.url !== '/ws') return false;
@@ -43,6 +45,12 @@ function control(ws, member, level, data) {
   if (data.type === 'skin') {
     if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
     player.skin = data.skin;
+    if (player.skin !== 'spider') {
+      input.webDown = false;
+      input.pressAim = null;
+      player.state.webTarget = -1;
+      player.state.webHeld = player.state.webGlide = false;
+    }
     return;
   }
   if (data.type === 'pause') {
@@ -59,8 +67,9 @@ function control(ws, member, level, data) {
     else respawn(player.state, level);
     return;
   }
-  const { x, z, jump = false, seq = input.seq } = data;
+  const { x, z, jump = false, web = false, aim = player.state.yaw, seq = input.seq } = data;
   if (data.type !== 'input' || !Number.isFinite(x) || !Number.isFinite(z) ||
+      typeof web !== 'boolean' || !Number.isFinite(aim) ||
       typeof jump !== 'boolean' || !Number.isSafeInteger(seq) || seq < 0) {
     return reject(ws, 'Некорректная команда.');
   }
@@ -71,6 +80,10 @@ function control(ws, member, level, data) {
   // Preserve both presses if a double tap arrives between physics steps.
   if (jump && !input.held) input.presses = Math.min(2, input.presses + 1);
   input.held = jump;
+  // Remember the original aim even if a short tap ends before the next tick.
+  input.aim = aim;
+  if (web && !input.webDown && player.skin === 'spider') input.pressAim = aim;
+  input.webDown = web && player.skin === 'spider';
   member.lastInput = performance.now();
 }
 
@@ -137,7 +150,7 @@ export function attachRooms(http, getLevel, verify) {
       try { level = getLevel(id); }
       catch { return reject(ws, 'Не удалось загрузить карту.'); }
       if (!level) return reject(ws, 'Карта не найдена.');
-      room = findRoom(id, code, level, packet.preferredRoom);
+      room = findRoom(id, code, playableLevel(level), packet.preferredRoom);
       if (room.members.size >= CAPACITY) return reject(ws, 'В комнате уже 8 игроков.');
       clearTimeout(deadline);
       online++;
@@ -172,12 +185,20 @@ export function attachRooms(http, getLevel, verify) {
       for (const room of rooms.values()) {
         for (const member of room.members.values()) {
           const { player, input } = member;
-          if (now - member.lastInput > 1000) input.x = input.z = 0;
+          if (now - member.lastInput > 1000) {
+            input.x = input.z = 0;
+            input.webDown = false;
+          }
           // A release tick separates two queued impulses for the shared physics.
           input.jump = input.presses > 0 && !player.state.jumpHeld;
           if (input.jump) input.presses--;
-          stepPlayer(player.state, input, room.level, TICK);
-          if (!input.presses) player.ack = input.seq;
+          input.web = input.pressAim !== null ? !player.state.webHeld : input.webDown;
+          if (input.web && input.pressAim !== null) {
+            input.aim = input.pressAim;
+            input.pressAim = null;
+          }
+          stepPlayer(player.state, input, room.level, TICK, player.skin);
+          if (!input.presses && input.pressAim === null && input.web === input.webDown) player.ack = input.seq;
         }
       }
       if (++frame % 3 === 0) broadcast = true;

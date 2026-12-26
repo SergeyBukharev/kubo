@@ -1,4 +1,4 @@
-import {levels} from './levels.js'
+import {levels,playableLevel} from './levels.js'
 import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer} from './physics.js'
 import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
 import {decodeMap} from './portable.js'
@@ -38,6 +38,7 @@ try{
   if(url.protocol==='https:'&&/(^|\.)(t\.me|telegram\.org)$/.test(url.hostname))photo=url.href
 }catch{}
 function displaySkin(){
+  document.body.classList.toggle('spider',skin==='spider')
   for(const img of [$('avatar'),$('portrait')]){
     img.onerror=()=>{
       if(!photo)return
@@ -251,7 +252,11 @@ function localSnapshot(){
 function send(obj){
   if(standalone){
     if(obj.type==='pause')me.paused=obj.paused
-    if(obj.type==='skin')localSnapshot()
+    if(obj.type==='skin'||obj.paused){
+      me.webTarget=-1
+      me.webHeld=me.webGlide=false
+      if(obj.type==='skin')localSnapshot()
+    }
     return
   }
   if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(obj))
@@ -311,7 +316,7 @@ function snapshot(data){
   for(let i=0;i<pending.length;i++){
     const {input,at}=pending[i]
     const length=Math.min(6,Math.round(((pending[i+1]?.at??now)-at)/(TICK*1000)))
-    for(let j=0;j<length;j++)stepPlayer(next,{...input,jump:j===0&&input.jump},level,TICK)
+    for(let j=0;j<length;j++)stepPlayer(next,{...input,jump:j===0&&input.jump},level,TICK,my.skin)
   }
   const smooth=!restart&&!fell&&me&&Math.hypot(me.x-next.x,me.y-next.y,me.z-next.z)<1.4
   for(const k of ['x','y','z'])offset[k]=smooth?Math.max(-.7,Math.min(.7,offset[k]+me[k]-next[k])):0
@@ -354,25 +359,25 @@ function render(now){
   const dt=frame?Math.min(.1,(now-frame)/1000):0
   frame=now
   if(connected&&me){
-    const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused)
+    residue+=dt
+    const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused,residue>=TICK&&!waitFor&&!me.paused)
     const changed=previous.x!==input.x||previous.z!==input.z
-    if(!standalone&&!waitFor&&!panel.open&&(input.jump||now-lastSent>49||changed&&now-lastSent>=12)){
+    if(!standalone&&!waitFor&&!panel.open&&(input.jump||previous.web!==input.web||now-lastSent>49||changed&&now-lastSent>=12)){
       lastSent=now
       const seq=++sequence
       send({type:'input',...input,seq})
       // Jump is an edge, even when two presses arrive between animation frames.
-      if(input.jump)send({type:'input',x:input.x,z:input.z,jump:false,seq:++sequence})
+      if(input.jump)send({type:'input',...input,jump:false,seq:++sequence})
       pending.push({input,at:now,seq})
       if(pending.length>20)pending.shift()
       previous=input
     }
-    residue+=dt
     if(input.jump)expect=1
     while(residue>=TICK&&!waitFor&&!panel.open){
       const grounded=me.grounded
       const vy=me.vy
       const used=me.airJumpUsed
-      stepPlayer(me,{x:input.x,z:input.z,jump:!!expect},level,TICK)
+      stepPlayer(me,{...input,jump:!!expect},level,TICK,skin)
       if(me.airJumpUsed&&!used){scene.boost(me);sound('jump')}
       else if(me.vy>13&&vy<=0)sound('spring')
       else if(me.vy>9&&vy<=0)sound('jump')
@@ -382,7 +387,8 @@ function render(now){
     }
     if(waitFor||panel.open){residue=expect=0}
     if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished))localSnapshot()
-    const jumps=me.grounded||me.grace>0?'2':me.airJumpUsed?'0':'1'
+    if(skin==='spider')$('web').classList.toggle('attached',me.webTarget>=0)
+    const jumps=String(Number(me.grounded||me.grace>0||me.webTarget>=0)+Number(!me.airJumpUsed))
     if($('leap').dataset.left!==jumps)$('leap').dataset.left=jumps
     const t=auth.finished?auth.elapsed:me.elapsed
     const clock=$('time')
@@ -408,14 +414,14 @@ function stopInput(){
   if(standalone||!connected||waitFor)return
   // A hidden tab may never get its next animation frame.
   const seq=++sequence
-  previous={x:0,z:0,jump:false}
+  previous={x:0,z:0,jump:false,web:false}
   pending=[]
   expect=0
   send({type:'input',...previous,seq})
 }
 async function boot(){
   if(!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
-  if(builtIn)level=levels[Number(levelId)-1]
+  if(builtIn)level=playableLevel(levels[Number(levelId)-1])
   else if(standalone){
     try{level=decodeMap(mapToken)}catch{return fail('Ссылка на трассу повреждена.')}
   }
@@ -435,7 +441,7 @@ async function boot(){
   try{scene=createScene($('view'),level,preview===null?null:preview/60)}
   catch(e){console.error(e);return fail('Для игры нужен WebGL 2. Проверьте аппаратное ускорение и обновите браузер.')}
   $('view').addEventListener('webglcontextlost',()=>fail('Графический контекст потерян. Перезапустите трассу.'))
-  inputs=controls({orbit:scene.orbit,invert:()=>inverted,resetCamera:()=>scene.reset(me?.yaw),respawn:()=>reset('respawn'),menu,disabled})
+  inputs=controls({orbit:scene.orbit,invert:()=>inverted,resetCamera:()=>scene.reset(me?.yaw),respawn:()=>reset('respawn'),menu,disabled,spider:()=>skin==='spider'})
   addEventListener('blur',stopInput)
   let tgActive=!tgFull||telegram.isActive!==false
   function visibility(){

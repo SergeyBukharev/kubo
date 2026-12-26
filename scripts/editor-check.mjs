@@ -168,16 +168,28 @@ async function check(browser, touch) {
   const day = await page.screenshot(sky)
   assert.ok(!day.equals(night),'Changing time must affect the sky beyond the controls')
   assert.deepEqual(await draft(),moved,'Preview lighting must not change the course')
+  const ghost = '[data-type="ghost"]'
+  await press(ghost)
+  assert.equal((await draft()).level.platforms[1].type,'ghost')
+  assert.match(await page.textContent('#distance'),/Паутина.*Стоять нельзя/)
+  await press('#next')
+  assert.match(await page.textContent('#distance'),/От призрака/)
+  await press('#previous')
+  await open()
+  assert.equal(await page.getAttribute(ghost,'aria-pressed'),'true')
   if (touch) {
-    for (const [width,height] of [[320,568],[568,320],[640,360],[844,390]]) {
+    for (const [width,height] of [[320,568],[540,320],[568,320],[640,360],[844,390]]) {
       await page.setViewportSize({width,height})
       await page.waitForFunction(()=>document.querySelector('#scene').clientWidth===innerWidth)
-      const blocked = await page.locator('.tools button:not(:disabled)').evaluateAll(buttons =>
+      const blocked = await page.locator('.tools button:not(:disabled), #types button, #distance').evaluateAll(buttons =>
         buttons.filter(button => {
           const r = button.getBoundingClientRect()
           return !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-        }).map(button => button.id))
+        }).map(button => button.id || button.dataset.type))
       assert.deepEqual(blocked,[],`Preview controls must be tappable at ${width}×${height}`)
+      await press('[data-type="normal"]')
+      await press(ghost)
+      assert.equal((await draft()).level.platforms[1].type,'ghost')
     }
   }
   assert.deepEqual(errors,[])

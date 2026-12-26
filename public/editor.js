@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Batch, random } from './geometry.js'
 import { platformMesh } from './world.js'
 import { createDaylight, localHour, previewMinutes } from './daylight.js'
-import { hasCoin } from './physics.js'
+import { hasCoin, jumpReach, WEB_RANGE, WEB_DROP } from './physics.js'
 import { createRunner } from './runner.js'
 import { createShockwave } from './shockwave.js'
 import { createRetroView } from './retro.js'
@@ -12,7 +12,7 @@ import { telegram, initData, setupTelegram, levelLink, shareLink, standalone } f
 import { encodeMap, decodeMap } from './portable.js'
 
 const $ = id => document.getElementById(id)
-const types = {start:'Старт', normal:'Обычная', check:'Чекпоинт', spring:'Пружина', ice:'Лёд', finish:'Финиш'}
+const types = {start:'Старт', normal:'Обычная', check:'Чекпоинт', spring:'Пружина', ice:'Лёд', ghost:'Призрак', finish:'Финиш'}
 const fields = {
   w: ['Ширина, м', 2, 14],
   d: ['Длина, м', 2, 14],
@@ -148,8 +148,21 @@ function remove() {
 function distanceHint(previous, p) {
   const label = $('distance')
   label.classList.remove('warn')
+  const ghost = p.type === 'ghost'
+  const web = ghost || previous?.type === 'ghost'
+  label.classList.toggle('web', web)
   if (!previous) {
     label.textContent = 'Начало трассы'
+    return
+  }
+  if (web) {
+    const launch = previous.y - (previous.type === 'ghost' ? WEB_DROP : 0)
+    const distance = Math.hypot(previous.x-p.x, previous.z-p.z, launch-p.y)
+    const metres = distance.toLocaleString('ru-RU', {maximumFractionDigits:1}) + ' м'
+    if(distance>WEB_RANGE){
+      label.classList.add('warn')
+      label.textContent = 'До цели ' + metres + ' · паутина до ' + WEB_RANGE + ' м'
+    } else label.textContent = ghost ? 'Паутина · ' + metres + '. Стоять нельзя.' : 'От призрака по паутине · ' + metres
     return
   }
   const gapX = Math.abs(previous.x-p.x) - (previous.w+p.w)/2
@@ -157,13 +170,14 @@ function distanceHint(previous, p) {
   const gap = Math.hypot(Math.max(0, gapX), Math.max(0, gapZ))
   const rise = p.y - previous.y
   const spring = previous.type === 'spring'
-  const high = rise > (spring ? 5 : 2)
-  const warning = high ? 'Высокий прыжок'
-    : gap > (spring ? 7 : 3) ? 'Дальний прыжок'
-    : gapX < 0 && gapZ < 0 && Math.abs(rise) < 2 ? 'Пересечение' : ''
-  label.classList.toggle('warn', Boolean(warning))
-  const metres = (high ? rise : gap).toLocaleString('ru-RU', {maximumFractionDigits:2})
-  label.textContent = (warning || 'Зазор до предыдущей') + ' · ' + metres + ' м'
+  const reach = jumpReach(rise,spring)
+  const metres = value => value.toLocaleString('ru-RU', {maximumFractionDigits:1}) + ' м'
+  const overlap = gapX < 0 && gapZ < 0 && Math.abs(rise) < 2
+  label.classList.toggle('warn', overlap || reach === null || gap > reach*.8)
+  if(overlap) label.textContent = 'Платформы пересекаются'
+  else if(reach === null) label.textContent = 'Перепад ' + metres(rise) + ' · проверьте в тесте'
+  else if(gap > reach) label.textContent = 'Зазор ' + metres(gap) + ' · попробуйте двойной прыжок'
+  else label.textContent = 'Зазор ' + metres(gap) + ' · ' + (spring?'с пружины':'с разбега') + ' до ' + metres(reach)
 }
 
 function makeField(key, [name, min, max]) {
@@ -615,13 +629,14 @@ function createPreview() {
 
   function connect(marks,p,q) {
     if (!p || !q) return
+    const web = p.type === 'ghost' || q.type === 'ghost'
     const count = clamp(Math.round(Math.hypot(p.x-q.x,p.z-q.z)*2),8,36)
     for (let j=0;j<count;j++) {
       const t = j/count, u = 1-t
       const px = p.x*u + q.x*t, pz = p.z*u + q.z*t
       if (Math.abs(p.x-px) <= p.w/2 && Math.abs(p.z-pz) <= p.d/2) continue
       if (Math.abs(q.x-px) <= q.w/2 && Math.abs(q.z-pz) <= q.d/2) continue
-      marks.ball(0xffffff,px,p.y*u+q.y*t+.14,pz,.12)
+      marks.ball(web ? 0x48ffff : 0xffffff,px,p.y*u+q.y*t+.14,pz,.12)
     }
   }
 
@@ -633,8 +648,16 @@ function createPreview() {
     }
     const marks = new Batch()
     const {x,y,z,w,d} = p
-    marks.slab(x,y-.08,z,w+1,d+1,.24,.48,1,0x182e47)
-    marks.slab(x,y-.04,z,w+.72,d+.72,.15,.39,1,0xc1fb66)
+    if (p.type === 'ghost') {
+      // Leave the centre open so selection never makes a ghost look solid.
+      for (const side of [-1,1]) {
+        marks.box(0xc1fb66,x,y,z+side*(d/2+.24),w+.64,.12,.16)
+        marks.box(0xc1fb66,x+side*(w/2+.24),y,z,.16,.12,d+.32)
+      }
+    } else {
+      marks.slab(x,y-.08,z,w+1,d+1,.24,.48,1,0x182e47)
+      marks.slab(x,y-.04,z,w+.72,d+.72,.15,.39,1,0xc1fb66)
+    }
     addCoin(marks,p)
     connect(marks,course.platforms[active-1],p)
     connect(marks,p,course.platforms[active+1])

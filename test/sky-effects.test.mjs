@@ -65,9 +65,10 @@ test('sky follows an off-centre perspective camera in the editor',()=>{
 })
 
 test('The game raster follows the aspect ratio, including portrait and wide phones',()=>{
-  assert.deepEqual(rasterSize(1280,960),[320,240])
-  assert.deepEqual(rasterSize(1280,720),[427,240])
-  assert.deepEqual(rasterSize(390,844),[240,519])
+  assert.deepEqual(rasterSize(1280,960),[277,208])
+  assert.deepEqual(rasterSize(1280,720),[370,208])
+  assert.deepEqual(rasterSize(390,844),[208,450])
+  assert.deepEqual(rasterSize(2400,900),[480,180])
   assert.deepEqual(rasterSize(1280,720,true),[640,360])
   assert.deepEqual(rasterSize(0,0),[1,1])
 })

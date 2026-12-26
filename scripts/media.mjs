@@ -8,32 +8,9 @@ try{
   const options={executablePath:process.env.BROWSER_PATH,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']}
   browser=await chromium.launch(options).catch(()=>chromium.launch({...options,channel:'chrome'}))
   await mkdir('media',{recursive:true})
-  const logo=await browser.newPage({viewport:{width:640,height:640}})
-  await logo.route(url+'/logo',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="ru">
-    <style>body{margin:0;background:radial-gradient(circle at 65% 24%,#85f7ff 0%,#20c8f6 40%,#1377ed 84%)}canvas{display:block;width:640px;height:640px;image-rendering:pixelated}</style>
-    <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>
-    <canvas></canvas></html>`}))
-  await logo.goto(url+'/logo')
-  await logo.evaluate(async()=>{
-    const T=await import('three'),{createRunner}=await import('/runner.js')
-    const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),alpha:true,antialias:false,preserveDrawingBuffer:true})
-    renderer.setSize(128,128,false)
-    const camera=new T.OrthographicCamera(-.85,.85,.85,-.85,.05,30)
-    camera.position.set(0,1.61,5)
-    camera.lookAt(0,1.07,0)
-    const scene=new T.Scene()
-    const runner=createRunner(0)
-    runner.root.rotation.y=Math.PI-.36
-    runner.animate(.34,{vx:0,vy:0,vz:0,grounded:true})
-    const light=new T.DirectionalLight(0xfff8ea,2.2)
-    light.position.set(4,9,5)
-    scene.add(new T.HemisphereLight(0xfffbf5,0xc6d8ff,2.25),runner.root,light)
-    renderer.render(scene,camera)
-  })
-  await logo.screenshot({path:'media/icon.png'})
-  await logo.close()
   for(const [name,path,width,height,mobile,hour,skin] of [
     ['mobile','/',410,845,true,21,'rabbit'],
+    ['spider','/',844,390,true,15,'spider'],
     ['game','/',1440,810,false,13,'cat'],
     ['editor','/editor.html',1440,810,false,18,'cat'],
     ['ice','/?level=2',1280,720,false,10,'human'],

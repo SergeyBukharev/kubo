@@ -53,6 +53,20 @@ export const levels = [
   ])
 ]
 
+// Append the optional web routes only to built-in courses at play time. This
+// keeps checkpoint and coin indices stable and the editable finish last.
+const webRoutes = new Map([
+  [levels[0], [[4.5,2.5,-7.5], [8.5,4.5,-14]]],
+  [levels[1], [[-5,2.5,-7.5], [-7.5,5,-13]]],
+  [levels[2], [[5,3,-6.5], [8.5,5,-11.5]]]
+])
+export function playableLevel(level) {
+  const route = webRoutes.get(level)
+  if (!route) return level
+  const ghosts = route.map(([x,y,z]) => ({x,y,z,w:3,d:3,type:'ghost'}))
+  return {...level, platforms:[...level.platforms,...ghosts]}
+}
+
 const limits = {x:[-40,40], y:[-6,25], z:[-160,20], w:[2,14], d:[2,14]}
 export function validateLevel(level) {
   if (!level || typeof level.name !== 'string' || !level.name.trim() ||
@@ -62,7 +76,7 @@ export function validateLevel(level) {
   if (!Array.isArray(platforms) || platforms.length < 3 || platforms.length > 64) return 'На трассе должно быть от 3 до 64 платформ.'
   for (const [i, platform] of platforms.entries()) {
     if (!platform || typeof platform !== 'object') return 'Проверьте платформу '+(i+1)
-    const allowed = i === 0 ? ['start'] : i === platforms.length-1 ? ['finish'] : ['normal','ice','check','spring']
+    const allowed = i === 0 ? ['start'] : i === platforms.length-1 ? ['finish'] : ['normal','ice','check','spring','ghost']
     if (!allowed.includes(platform.type)) return 'Проверьте тип платформы '+(i+1)
     for (const [key,[min,max]] of Object.entries(limits)) {
       const value = platform[key]

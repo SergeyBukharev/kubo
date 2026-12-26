@@ -34,6 +34,7 @@ try {
       ['cat', .695, 1.245, -.076],
       ['human', .602, 1.207, .105],
       ['rabbit', .648, 1.194, -.092],
+      ['spider', .807, 1.137, -.088],
     ]) {
       const actor = createRunner(0, skin);
       // Keep the tip of the kitten's tail behind the body for the headshot.

@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Build the low-poly scenery into batches. Transform primitive templates once, at load time.
-const box=new T.BoxGeometry(), sphere=new T.IcosahedronGeometry(1,0)
+const box=new T.BoxGeometry(), sphere=new T.OctahedronGeometry(1,0)
 const primitives=new Map()
 const cache=(key,fn)=>{
   if(!primitives.has(key)) primitives.set(key, fn())

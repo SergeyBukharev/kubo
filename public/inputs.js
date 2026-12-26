@@ -1,11 +1,13 @@
 import {unlockSound} from './sfx.js'
 import {haptic} from './telegram.js'
 
-export function controls({orbit,invert,resetCamera,respawn,menu,disabled}){
+export function controls({orbit,invert,resetCamera,respawn,menu,disabled,spider}){
   const get=id=>document.getElementById(id)
   const keys=new Set(),stick=get('stick'),knob=get('knob'),leap=get('leap')
   let joy=null,look=null,press=null,jx=0,jz=0,jumps=0
   const jump=()=>{jumps=Math.min(jumps+1,2)}
+  const web=get('web')
+  let thread=null,cast=false
   let hasTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
   const compact=matchMedia('(max-width: 580px), (max-width: 950px) and (max-height: 500px)')
   const layout=()=>document.body.classList.toggle('touch',hasTouch||compact.matches)
@@ -25,6 +27,7 @@ export function controls({orbit,invert,resetCamera,respawn,menu,disabled}){
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Escape'].includes(e.code))e.preventDefault()
     if(e.repeat)return
     keys.add(e.code)
+    if(e.code==='KeyE'&&spider())cast=true
     if(e.code==='Space')jump()
     if(e.code==='KeyR')respawn()
     if(e.code==='KeyC')resetCamera()
@@ -90,8 +93,23 @@ export function controls({orbit,invert,resetCamera,respawn,menu,disabled}){
   },null,e=>{
     if(press===e.pointerId){press=null;leap.classList.remove('held')}
   })
+  capture(web,e=>{
+    if(thread!==null||!spider())return false
+    thread=e.pointerId
+    cast=true
+    web.classList.add('held')
+    haptic()
+  },null,e=>{
+    if(thread!==e.pointerId)return
+    if(e.type==='pointercancel')cast=false
+    thread=null
+    web.classList.remove('held')
+  })
   function clear(){
     keys.clear()
+    thread=null
+    cast=false
+    web.classList.remove('held')
     look=press=null
     leap.classList.remove('held')
     jumps=0
@@ -100,12 +118,16 @@ export function controls({orbit,invert,resetCamera,respawn,menu,disabled}){
   addEventListener('blur',clear)
   addEventListener('visibilitychange',clear)
   const key=(a,b)=>Number(keys.has(a)||keys.has(b))
-  return {clear,read(yaw,ready=true){
-    if(disabled())return {x:0,z:0,jump:false}
+  return {clear,read(yaw,ready,willStep){
+    if(disabled())return {x:0,z:0,jump:false,web:false}
     const u=jx+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')
     const v=jz+key('KeyS','ArrowDown')-key('KeyW','ArrowUp')
     const s=Math.sin(yaw),c=Math.cos(yaw),l=Math.max(1,Math.hypot(u,v))
     const input={x:(u*c+v*s)/l,z:(v*c-u*s)/l,jump:ready&&jumps>0}
+    input.web=spider()&&(cast||thread!==null||keys.has('KeyE'))
+    if(input.web||input.jump&&spider())input.aim=yaw
+    // A short tap must survive even a frame with no simulation tick.
+    if(willStep)cast=false
     if(input.jump)jumps--
     return input
   }}
