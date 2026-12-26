@@ -43,6 +43,7 @@ function addPlayer(ws, room, skin, online) {
 function control(ws, member, level, data) {
   const { player, input } = member;
   if (data.type === 'skin') {
+    if (level.training) return;
     if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
     player.skin = data.skin;
     if (player.skin !== 'spider') {
@@ -149,7 +150,7 @@ export function attachRooms(http, getLevel, verify) {
         return reject(ws, 'Проверьте код комнаты.');
       }
       if (!verify(initData)) return reject(ws, 'Откройте игру заново в Telegram.');
-      if (!SKINS.has(skin)) return reject(ws, 'Неизвестный персонаж.');
+      if (id !== '4' && !SKINS.has(skin)) return reject(ws, 'Неизвестный персонаж.');
       let level;
       try { level = getLevel(id); }
       catch { return reject(ws, 'Не удалось загрузить карту.'); }
@@ -158,7 +159,7 @@ export function attachRooms(http, getLevel, verify) {
       if (room.members.size >= CAPACITY) return reject(ws, 'В комнате уже 8 игроков.');
       clearTimeout(deadline);
       online++;
-      member = addPlayer(ws, room, skin, online);
+      member = addPlayer(ws, room, level.training ? 'dash' : skin, online);
     });
   }
 

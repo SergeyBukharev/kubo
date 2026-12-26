@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {training} from '../public/training.js'
+import {levels} from '../public/levels.js'
+import {TICK,createPlayer,stepPlayer,resetPlayer,respawn} from '../public/physics.js'
+
+const forward={z:-1}
+function advance(p,input={},ticks=1) {
+  for(let i=0;i<ticks;i++)stepPlayer(p,input,training,TICK,'dash')
+}
+function startRun(delay=0) {
+  const p=createPlayer(training)
+  advance(p,forward,delay)
+  advance(p,{...forward,jump:true})
+  advance(p,forward,37)
+  return p
+}
+
+test('Jumping straight ahead from rest or with a run-up rides the first wall across the gap',()=>{
+  for (const delay of [0,28,49]) {
+    const p=startRun(delay)
+    assert.ok(p.wallRun && p.wallX===1 && p.wallZ===0)
+    assert.ok(!p.grounded && p.vz< -12 && p.y>1.6)
+    while(p.z> -23) {
+      assert.ok(p.wallRun && p.vz< -12 && p.y>1.5)
+      advance(p,forward)
+    }
+    assert.ok(p.x<0 && p.x> -1.1)
+    advance(p)
+    assert.ok(!p.wallRun && p.vy<0)
+    advance(p,{},90)
+    assert.ok(p.grounded && p.y===1.5 && p.falls===0)
+  }
+})
+
+test('A wall jump kicks out with forward momentum, then catches the opposite wall',()=>{
+  const p=createPlayer(training)
+  Object.assign(p,{x:8.35,y:0,z:-26,ground:1})
+  advance(p,{...forward,jump:true})
+  advance(p,forward,16)
+  assert.ok(p.wallRun && p.wallX===1)
+  advance(p,{...forward,jump:true})
+  assert.ok(!p.wallRun && p.vx>7 && p.vz< -8 && p.vy>9)
+  advance(p,forward,12)
+  assert.ok(!p.wallRun && p.x>9.5)
+  advance(p,forward,20)
+  assert.ok(p.wallRun && p.wallX===-1 && p.x>11)
+  advance(p,{...forward,jump:true})
+  assert.ok(p.vx< -7 && p.vy>9)
+})
+
+test('The outer walls also support running and kicking away from the boundary',()=>{
+  const p=createPlayer(training)
+  Object.assign(p,{x:training.bounds.minX+.55,y:0,z:-14,ground:1})
+  advance(p,{...forward,jump:true})
+  advance(p,forward,16)
+  assert.ok(p.wallRun && p.wallX===1)
+  advance(p,{jump:true})
+  assert.ok(!p.wallRun && p.vx>7 && p.vy>9)
+})
+
+test('Jump pressed on the first frame of wall contact kicks off immediately',()=>{
+  const p=createPlayer(training)
+  Object.assign(p,{x:8.4,y:2,z:-24,vz:-9,grounded:false,ground:-1})
+  advance(p,{...forward,jump:true})
+  assert.ok(p.vx>7 && p.vy>9 && !p.wallRun && !p.airJumpUsed)
+})
+
+test('Dashing into a low lip vaults it, but a high wall stops a head-on run',()=>{
+  const p=createPlayer(training)
+  Object.assign(p,{x:0,y:0,z:9.4,ground:1})
+  for(let tick=0;tick<50;tick++){
+    advance(p,forward)
+    assert.equal(p.grounded,p.ground>=0)
+  }
+  assert.ok(p.grounded && p.ground===0 && p.z<6)
+  Object.assign(p,{x:10,y:0,z:-27,ground:1})
+  advance(p,{x:1},80)
+  assert.ok(p.grounded && !p.wallRun && p.x>=11 && p.x<12.2 && p.vx===0)
+})
+
+test('A free double jump is available between walls and resets safely on the floor',()=>{
+  const p=createPlayer(training)
+  Object.assign(p,{x:4,y:0,z:-13,ground:1})
+  advance(p,{jump:true})
+  advance(p,{},22)
+  advance(p,{jump:true})
+  assert.ok(p.airJumpUsed && p.vy>9)
+  advance(p,{},120)
+  assert.ok(p.grounded && !p.airJumpUsed && p.y===0 && p.falls===0)
+})
+
+test('Pause, manual return and restart cannot leave a pending wall action or a penalty',()=>{
+  const p=startRun()
+  p.paused=true
+  const before=structuredClone(p)
+  advance(p,{jump:true},15)
+  assert.deepEqual(p,before)
+  respawn(p,training)
+  assert.ok(!p.paused && !p.wallRun && p.y===1 && p.falls===0)
+  resetPlayer(p,training)
+  assert.deepEqual(p,createPlayer(training))
+  const ordinary=createPlayer(levels[0])
+  stepPlayer(ordinary,{jump:true},levels[0],TICK,'dash')
+  assert.equal(ordinary.wallRun,undefined)
+})
+
+test('The training volume and every solid stay closed under repeated jumps and abrupt turns',()=>{
+  const p=createPlayer(training)
+  const {minX,maxX,minZ,maxZ,height}=training.bounds
+  for(let i=0;i<11000;i++) {
+    const a=Math.floor(i/91)*2.39
+    const {x,z}=p
+    advance(p,{x:Math.cos(a),z:Math.sin(a),jump:i%23===0})
+    assert.ok(Math.hypot(p.x-x,p.z-z)<=15*TICK)
+    assert.ok(p.x>minX && p.x<maxX && p.z>minZ && p.z<maxZ)
+    assert.ok(p.y>=0 && p.y+1.7<=height)
+    assert.ok(!p.finished && p.falls===0 && !p.coins.length)
+    for(const b of training.platforms){
+      if(Math.abs(p.x-b.x)<b.w/2+.399 && Math.abs(p.z-b.z)<b.d/2+.399)assert.ok(p.y>=b.y)
+    }
+  }
+})

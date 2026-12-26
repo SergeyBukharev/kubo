@@ -1,3 +1,5 @@
+import {resetParkour,stepParkour} from './parkour.js'
+
 export const TICK = 1/60
 export const SPEED = 7
 const GRAVITY = 24
@@ -23,9 +25,11 @@ export function jumpReach(rise,spring=false) {
 
 export function createPlayer(level) {
   const {x, y, z} = level.platforms[0]
-  return {x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
+  const p={x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
     coins:[],elapsed:0,started:false,finished:false,falls:0,buffer:0,grace:0,
     jumpHeld:false,airJumpUsed:false,paused:false,webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
+  if(level.training)resetParkour(p)
+  return p
 }
 
 export function resetPlayer(player, level) {
@@ -38,7 +42,8 @@ export function respawn(player, level) {
   Object.assign(player,{x,y,z,vx:0,vy:0,vz:0,yaw:0,ground,grounded:true,grace:0,buffer:0,
     finished:false,jumpHeld:false,airJumpUsed:false,paused:false})
   clearWeb(player)
-  player.falls++
+  if(level.training)resetParkour(player)
+  else player.falls++
 }
 
 export function above(x,z,block,margin=0) {
@@ -141,6 +146,7 @@ function pullWeb(p,block,cast,dt) {
 // Coyote time and a short jump buffer keep button timing forgiving on touchscreens.
 export function stepPlayer(p, input, level, dt, skin='cat') {
   if (p.finished || p.paused) return
+  if (level.training) return stepParkour(p,input,level,dt,GRAVITY,JUMP)
   const x = Number.isFinite(input.x) ? input.x : 0
   const z = Number.isFinite(input.z) ? input.z : 0
   const length = Math.hypot(x,z)

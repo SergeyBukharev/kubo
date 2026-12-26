@@ -11,6 +11,7 @@ try{
   for(const [name,path,width,height,mobile,hour,skin] of [
     ['mobile','/',410,845,true,21,'rabbit'],
     ['spider','/',844,390,true,15,'spider'],
+    ['training','/?level=4',1280,720,false,13,'cat'],
     ['game','/',1440,810,false,13,'cat'],
     ['editor','/editor.html',1440,810,false,18,'cat'],
     ['ice','/?level=2',1280,720,false,10,'human'],

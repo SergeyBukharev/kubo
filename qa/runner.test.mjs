@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color, Group, Vector3 } from 'three';
 import { createRunner, runnerColors } from '../public/runner.js';
+import { WALL_CONTACT } from '../public/parkour.js';
 
 function bounds(runner) {
   runner.root.updateMatrixWorld(true);
@@ -89,11 +90,39 @@ test('the web starts at the extended spider hand before the scene renders', () =
   model.dispose();
 });
 
+test('Dash keeps striding along either wall and leans away from it in local space', () => {
+  for (const [wallX,wallZ,yaw,side] of [[1,0,0,1],[-1,0,0,-1],[0,-1,Math.PI/2,1]]) {
+    const actor = createRunner(0, 'dash');
+    actor.root.rotation.y = yaw;
+    assert.ok(actor.root.getObjectByName('streamer')?.isBone);
+    assert.equal(actor.root.getObjectByName('tail'), undefined);
+    const state = {grounded:false, wallRun:true, wallX, wallZ, yaw,
+      vx:-12*Math.sin(yaw), vz:-12*Math.cos(yaw)};
+    const foot = actor.root.getObjectByName(side === 1 ? 'leftFoot' : 'rightFoot');
+    const hip = foot.parent.parent.parent;
+    const stride = [];
+    for (let i=0; i<45; i++) {
+      actor.animate(1/60, state);
+      if (i<15) continue;
+      assert.ok(hip.rotation.z*side < -.5);
+      const {min,max} = bounds(actor);
+      const contact = wallX>0 ? -min.x : wallX<0 ? max.x : max.z;
+      assert.ok(Math.abs(contact-WALL_CONTACT)<.04, 'Dash keeps contact with the parkour wall');
+      stride.push(foot.parent.parent.rotation.x);
+    }
+    assert.ok(Math.max(...stride)-Math.min(...stride)>1.25);
+    for (let i=0; i<25; i++) actor.animate(1/60, {...state,wallRun:false,vy:8});
+    assert.ok(Math.abs(hip.rotation.z)<.01 && Math.abs(hip.position.x)<.01);
+    assert.equal(actor.root.rotation.y, yaw);
+    actor.dispose();
+  }
+});
+
 test('runners spawn with feet on the platform and matching player height', () => {
   assert.equal(new Set(runnerColors).size, 8);
   for (const [i, color] of runnerColors.entries()) {
     assert.match(color, /^#[0-9a-f]{6}$/i);
-    for (const skin of ['cat', 'rabbit', 'human', 'spider']) {
+    for (const skin of ['cat', 'rabbit', 'human', 'spider', 'dash']) {
       const model = createRunner(i, skin);
       assert.ok(model.root instanceof Group);
       assert.equal(model.root.children.length, 1);

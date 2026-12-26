@@ -3,7 +3,25 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {chaseCamera} from '../public/chase.js'
 import {levels} from '../public/levels.js'
+import {training} from '../public/training.js'
 import {createPlayer} from '../public/physics.js'
+
+test('Training camera stays in the gym and pulls clear of tall walls and the ceiling',()=>{
+  const camera=new PerspectiveCamera(60,1.5)
+  const follow=chaseCamera(camera,training.platforms,training.bounds)
+  const p={...createPlayer(training),started:true}
+  for(const [x,y,z] of [[-.56,1.5,-15],[-15.6,0,-59.6],[23.6,13,9.6],[6.15,4,-31],[0,1,0]]){
+    Object.assign(p,{x,y,z})
+    for(let i=0;i<16;i++){
+      follow(.05,p,i*Math.PI/8,i%2?.72:0)
+      const pos=camera.position
+      const {minX,maxX,minZ,maxZ,height}=training.bounds
+      assert.ok(pos.x>minX&&pos.x<maxX&&pos.z>minZ&&pos.z<maxZ&&pos.y>0&&pos.y<height-1)
+      for(const b of training.platforms)
+        assert.ok(pos.y>b.y||Math.abs(pos.x-b.x)>b.w/2||Math.abs(pos.z-b.z)>b.d/2)
+    }
+  }
+})
 
 test('Ghost anchors never obstruct the chase camera',()=>{
   const camera=new PerspectiveCamera()

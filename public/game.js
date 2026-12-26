@@ -1,4 +1,5 @@
 import {levels,playableLevel} from './levels.js'
+import {training} from './training.js'
 import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearWeb} from './physics.js'
 import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
 import {decodeMap} from './portable.js'
@@ -11,7 +12,8 @@ import {controls} from './inputs.js'
 const $=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
 const levelId=query.get('level')||launch?.[1]||'1'
-const testing=query.has('test')
+const practice=levelId==='4'
+const testing=!practice&&query.has('test')
 const preview=testing?previewMinutes(query):null
 const editorURL='./editor.html'+(preview===null?'':'?preview='+preview)
 const mapToken=standalone&&levelId==='map'?new URLSearchParams(location.hash.slice(1)).get('map'):null
@@ -32,6 +34,7 @@ const choices=[...document.querySelectorAll('[data-skin]')]
 const user=telegram?.initDataUnsafe?.user
 let skin=localGet('skin')||'cat'
 if(!choices.some(option=>option.dataset.skin===skin))skin='cat'
+if(practice)skin='dash'
 let photo=''
 try{
   const url=new URL(user?.photo_url)
@@ -45,7 +48,7 @@ function displaySkin(){
       photo=''
       displaySkin()
     }
-    img.src=photo||(standalone?'./':'/')+skin+'.png'
+    img.src=(!practice&&photo)||(standalone?'./':'/')+skin+'.png'
   }
   for(const option of choices)option.setAttribute('aria-pressed',option.dataset.skin===skin)
 }
@@ -111,12 +114,19 @@ $('reload').onclick=()=>location.reload()
 $('continue').onclick=close
 $('menu').onclick=menu
 $('profile').onclick=$('changeSkin').onclick=()=>{
+  if(practice){
+    $('nickname').textContent='Дэш'
+    $('personal').textContent='Персонаж тестовой комнаты'
+    show('skins','Приёмы паркура')
+    return
+  }
   const best=Number(localGet(recordKey))
   $('nickname').textContent=user?.first_name||ranking.find(p=>p.id===self)?.name||'Игрок'
   $('personal').textContent=best?'Рекорд трассы · '+format(best):'Выберите скин для забега'
   show('skins','Персонаж')
 }
 for(const option of choices)option.onclick=()=>{
+  if(practice)return
   skin=option.dataset.skin
   localSet('skin',skin)
   displaySkin()
@@ -134,6 +144,16 @@ function recenter(){
 $('recenter').onpointerup=e=>{if(e.pointerType==='touch')recenter()}
 $('recenter').onclick=e=>{if(e.pointerType!=='touch')recenter()}
 $('remix').href='./editor.html?level='+encodeURIComponent(levelId)+mapHash
+if(practice){
+  document.body.classList.add('training')
+  $('raceStats').hidden=$('remix').hidden=$('choices').hidden=true
+  $('drillStats').hidden=$('drillHelp').hidden=false
+  $('backToFlag').textContent='На старт'
+  $('changeSkin').textContent='Приёмы'
+  $('profile').title='Дэш · Приёмы паркура'
+  $('profile').setAttribute('aria-label',$('profile').title)
+  $('options').querySelector('p').textContent='Тренировка приостановлена.'
+}
 if(testing){
   $('editor').href=$('tool').href=editorURL
   $('editor').querySelector('span').textContent='В редактор'
@@ -184,6 +204,12 @@ function courseMenu(){
     if(+levelId===i+1)a.setAttribute('aria-current','page')
     $('list').append(a)
   })
+  const gym=document.createElement('a')
+  gym.href='./?level=4'
+  gym.id='trainingRoom'
+  gym.innerHTML='<img src="./dash.png" width="41" height="41" alt=""><span>'+training.name+'<small>Паркур · Бег по стенам</small></span>'
+  if(practice)gym.setAttribute('aria-current','page')
+  $('list').append(gym)
   show('courses','Выбери трассу')
 }
 $('course').onclick=$('choose').onclick=courseMenu
@@ -217,7 +243,7 @@ function updateRoster(){
   }
   for(let i=0;i<ranking.length;i++){
     const {state}=ranking[i]
-    $('roster').children[i].lastChild.textContent=state.finished?'✓ '+format(state.elapsed):state.paused?'Пауза':state.started?digits(state.elapsed)+' · '+state.coins.length+' ◯':'На старте'
+    $('roster').children[i].lastChild.textContent=state.finished?'✓ '+format(state.elapsed):state.paused?'Пауза':practice?speed(state)+' м/с':state.started?digits(state.elapsed)+' · '+state.coins.length+' ◯':'На старте'
   }
 }
 $('url').onclick=e=>e.target.select()
@@ -360,6 +386,21 @@ function connect(){
     setTimeout(connect,1600)
   }
 }
+function speed(p){
+  const along=p.wallRun?Math.abs(p.wallX?p.vz:p.vx):Math.hypot(p.vx,p.vz)
+  return along.toFixed(1).replace('.',',')
+}
+function drillHud(p){
+  const value=speed(p)
+  const action=p.wallRun?'По стене':!p.grounded?'В воздухе':!p.started?'На старте':value==='0,0'?'На месте':'Бег'
+  if($('speed').textContent!==value)$('speed').textContent=value
+  if($('technique').textContent!==action){
+    $('technique').textContent=action
+    $('drillStats').classList.toggle('running',p.wallRun)
+    if(p.wallRun)haptic()
+  }
+  if($('drillHint').hidden!==p.started)$('drillHint').hidden=p.started
+}
 function render(now){
   const dt=frame?Math.min(.1,(now-frame)/1000):0
   frame=now
@@ -394,12 +435,15 @@ function render(now){
     if(waitFor||panel.open){residue=expect=0}
     if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished))localSnapshot()
     if(skin==='spider')inputs.aim.sync(me,stepped)
-    const jumps=String(Number(me.grounded||me.grace>0||me.webTarget>=0)+Number(!me.airJumpUsed))
+    const jumps=String(Number(me.grounded||me.wallRun||me.grace>0||me.webTarget>=0)+Number(!me.airJumpUsed))
     if($('leap').dataset.left!==jumps)$('leap').dataset.left=jumps
-    const t=auth.finished?auth.elapsed:me.elapsed
-    const clock=$('time')
-    if(clock.firstChild.nodeValue!==digits(t))clock.firstChild.nodeValue=digits(t)
-    if(clock.lastChild.textContent!==fraction(t))clock.lastChild.textContent=fraction(t)
+    if(practice)drillHud(me)
+    else{
+      const t=auth.finished?auth.elapsed:me.elapsed
+      const clock=$('time')
+      if(clock.firstChild.nodeValue!==digits(t))clock.firstChild.nodeValue=digits(t)
+      if(clock.lastChild.textContent!==fraction(t))clock.lastChild.textContent=fraction(t)
+    }
     const pose={...me,coins:auth.coins}
     const damping=Math.exp(-dt*15)
     for(const k of ['x','y','z']){
@@ -427,8 +471,9 @@ function stopInput(){
   send({type:'input',...previous,seq})
 }
 async function boot(){
-  if(!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
-  if(builtIn)level=playableLevel(levels[Number(levelId)-1])
+  if(!practice&&!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
+  if(practice)level=training
+  else if(builtIn)level=playableLevel(levels[Number(levelId)-1])
   else if(standalone){
     try{level=decodeMap(mapToken)}catch{return fail('Ссылка на трассу повреждена.')}
   }
@@ -439,10 +484,11 @@ async function boot(){
     level=result.level
   }
   selectMusic(level.theme)
-  $('number').textContent=testing?'Проверка':builtIn?'Уровень '+levelId:'Своя трасса'
+  $('number').textContent=practice?'Паркур':testing?'Проверка':builtIn?'Уровень '+levelId:'Своя трасса'
   if(preview!==null)$('number').textContent='Тест · '+two(Math.floor(preview/60))+':'+two(preview%60)
   $('name').textContent=level.name
   $('course').title=level.name
+  $('course').setAttribute('aria-label',level.name+'. Сменить трассу')
   $('total').textContent='/'+level.platforms.filter(hasCoin).length
   $('course').querySelector('img').style.filter=['none','hue-rotate(110deg)','hue-rotate(-65deg)'][level.theme]
   try{scene=createScene($('view'),level,preview===null?null:preview/60)}
@@ -471,7 +517,7 @@ async function boot(){
     $('party').title='Поделиться трассой'
     $('party').setAttribute('aria-label',$('party').title)
     $('party').innerHTML='<svg><use href="#share"/></svg>'
-    $('options').querySelector('p').textContent='Одиночный забег приостановлен.'
+    if(!practice)$('options').querySelector('p').textContent='Одиночный забег приостановлен.'
     $('private').hidden=$('friends').querySelector('p').hidden=true
     $('scores').textContent=$('invite').textContent='Поделиться трассой'
     $('copy').parentElement.style.gridTemplateColumns='1fr'

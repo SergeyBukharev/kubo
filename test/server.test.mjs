@@ -64,6 +64,24 @@ async function connect(url, overrides = {}) {
   return { ws, send, first: await receive(ws) };
 }
 
+test('Training is a separate room with its own fixed hero, independent of race skins',async t=>{
+  const url=await serve(t)
+  const {level}=await fetch(url+'/api/levels/4').then(r=>r.json())
+  assert.equal(level?.name,'Тестовая комната с платформами')
+  assert.equal(level.training,true)
+  const a=await connect(url,{level:'4',skin:'spider',room:'WALL'})
+  const b=await connect(url,{level:'4',skin:'dash',room:'WALL'})
+  t.after(()=>{a.ws.close();b.ws.close()})
+  assert.deepEqual(b.first.players.map(p=>p.skin),['dash','dash'])
+  a.send({type:'skin',skin:'cat'})
+  a.send({type:'input',x:0,z:-1,jump:true,seq:4})
+  const snapshot=await receive(b.ws,d=>d.players?.some(p=>p.id===a.first.id&&p.ack===4))
+  assert.equal(snapshot.players.find(p=>p.id===a.first.id).skin,'dash')
+  const race=await connect(url,{level:'1',skin:'dash'})
+  assert.equal(race.first.type,'error')
+  race.ws.close()
+})
+
 test('only game resources, mapped vendor modules and public bot settings are served', async t => {
   const url = await serve(t, { botToken: 'secret', botUsername: 'KuboBot' });
   assert.deepEqual(await (await fetch(url + '/health')).json(), { ok: true });

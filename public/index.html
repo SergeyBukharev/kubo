@@ -59,10 +59,15 @@
     </div>
     <div class="hud">
       <button id="course" class="glass" aria-label="Сменить трассу"><img src="/island.svg" width="43" height="43" alt=""><span><small id="number">Уровень 1</small><strong id="name">Небесные сады</strong></span><svg><use href="#down"/></svg></button>
-      <div class="stats glass">
+      <div class="stats glass" id="raceStats">
         <svg><use href="#clock"/></svg><time id="time">00:00<span>.00</span></time>
         <i></i><span class="ring"></span><b id="rings">0</b><span id="total"></span>
       </div>
+      <div class="stats glass" id="drillStats" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18a10 10 0 1 1 17 0M12 14l5-6M5 12h1m6-7v1"/><circle cx="12" cy="14" r="1"/></svg>
+        <b id="speed">0,0</b><small>м/с</small><i></i><span id="technique">На старте</span>
+      </div>
+      <div class="glass" id="drillHint" hidden><svg><use href="#jump"/></svg>Беги вперёд и прыгни у стены слева</div>
       <div class="actions">
         <button class="glass square" id="refresh" title="Начать заново" aria-label="Перезапустить забег"><svg><use href="#turn"/></svg></button>
         <button id="party" class="glass" title="Игроки на сервере и приглашение" aria-label="Игроки на сервере и приглашение"><svg><use href="#people"/></svg><b id="count">1</b><i></i></button>
@@ -92,6 +97,11 @@
     <section id="courses" hidden><div id="list"></div><a class="lime" href="/editor.html"><svg><use href="#build"/></svg>Конструктор трасс</a><a id="remix" class="soft">Открыть эту трассу в редакторе</a></section>
     <section id="skins" hidden>
       <div id="identity"><img alt="" id="portrait" src="/cat.png" referrerpolicy="no-referrer"><div><strong id="nickname">Игрок</strong><small id="personal"></small></div></div>
+      <div id="drillHelp" hidden>
+        <p><b>Бег по стене.</b> Разгонись вдоль стены со стрелками и прыгни. Продолжай двигаться вперёд, чтобы удержаться.</p>
+        <p><b>Отталкивание.</b> Прыгни ещё раз, чтобы перелететь на другую стену или платформу. Отпусти движение, чтобы спуститься.</p>
+        <p>Внизу сплошной пол. Тренируйся сколько хочешь, а кнопкой перезапуска возвращайся на старт.</p>
+      </div>
       <div id="choices" role="group" aria-label="Скины">
         <button data-skin="cat"><img src="/cat.png" draggable="false" alt="">Кот<svg><use href="#tick"/></svg></button>
         <button data-skin="human"><img loading="lazy" src="/human.png" draggable="false" alt="">Человек<svg><use href="#tick"/></svg></button>

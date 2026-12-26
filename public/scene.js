@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {createRunner,runnerColors} from './runner.js'
 import {buildWorld} from './world.js'
+import {buildTrainingWorld} from './training-world.js'
 import {above,selectAnchor} from './physics.js'
 import {createWebPicker} from './web-pick.js'
 import {createShockwave} from './shockwave.js'
@@ -26,7 +27,7 @@ export function createScene(canvas,level,preview=null){
   const camera=new T.PerspectiveCamera(57,1,.075,190)
   const shockwave=createShockwave(renderer)
   const meshes=[]
-  const world=buildWorld(scene,level,renderer,preview,meshes)
+  const world=level.training?buildTrainingWorld(scene,level,renderer):buildWorld(scene,level,renderer,preview,meshes)
   let pick
   const labels=document.querySelector('#labels')
   const runners=new Map()
@@ -74,7 +75,7 @@ export function createScene(canvas,level,preview=null){
   }
   const temp=new T.Vector3()
   const start=level.platforms[0]
-  const follow=chaseCamera(camera,level.platforms)
+  const follow=chaseCamera(camera,level.platforms,level.bounds)
   let tilt=0,yaw=0
   const fit=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight

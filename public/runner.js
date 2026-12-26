@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WALL_CONTACT } from './parkour.js';
 
 // Each player slot keeps its pullover and scarf colors across skins.
 const palettes = [
@@ -10,6 +11,7 @@ const palettes = [
 export const runnerColors = palettes.map(([color]) => color);
 const cream='#fff0d7', rose='#ff9d95', cocoa='#42232a', gold='#ffb849';
 const plum='#423078', iris='#7956c2', silk='#6dfff6';
+const ember='#ff5a1e', carbon='#192036', ice='#89fcff';
 const { sin, cos, PI } = Math;
 const { lerp, clamp, damp } = THREE.MathUtils;
 
@@ -29,8 +31,8 @@ function createSkeleton(skin) {
   const head = joint(chest, 0, skin === 'rabbit' ? .446 : .466, -.012);
   const eyes = joint(head, 0, skin === 'rabbit' ? .231 : spider ? .377 : .308);
   eyes.name = 'eyes';
-  const tail = joint(hip, 0, .067, .2);
-  tail.name = skin === 'human' ? 'satchel' : spider ? 'abdomen' : 'tail';
+  const tail = skin === 'dash' ? joint(chest, -.22, .396, .248) : joint(hip, 0, .067, .2);
+  tail.name = skin === 'dash' ? 'streamer' : skin === 'human' ? 'satchel' : spider ? 'abdomen' : 'tail';
   const limbs = [-1, 1].map(s => {
     const side = s < 0 ? 'left' : 'right';
     const ear = skin === 'rabbit' ? joint(head, s * .192, .392, .016) : null;
@@ -64,9 +66,10 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   const pieces = [], boneIds = [], weights = [], colors = [], tints = [];
   const origin = new THREE.Vector3();
   const pilot = skin === 'human';
+  const dash = skin === 'dash';
   const rabbit = skin === 'rabbit';
   const spider = skin === 'spider';
-  const fur = rabbit ? '#fffaff' : spider ? plum : cream;
+  const fur = dash ? carbon : rabbit ? '#fffaff' : spider ? plum : cream;
   const navy = '#283354', leather = '#96492c', peach = '#ffbc8c';
 
   function stamp(bone, color, shape, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -248,7 +251,47 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     }
   }
 
-  if (spider) spiderHead();
+  function dashHead() {
+    // The bright shell, wraparound glass and white racing stripe read at chase distance.
+    profile(head, ember, [
+      [-.025,0,0],[.022,.328,.29],[.156,.473,.4],[.52,.519,.437],
+      [.685,.463,.386],[.821,.282,.231],[.872,.105,.091],[.874,0,0]
+    ], 10);
+    profile(head, carbon, [
+      [.071,.334,.32,0,-.095],[.154,.482,.416,0,-.064],
+      [.424,.532,.44,0,-.06],[.55,.485,.424,0,-.045]
+    ], 10);
+    profile(head, '#285379', [[.412,.536,.446,0,-.06],[.503,.512,.433,0,-.053]],10);
+    profile(head, gold, [[.506,.51,.436,0,-.051],[.563,.51,.431,0,-.051]],10);
+    const stripe = new THREE.BufferGeometry();
+    const path = [[.564,-.438],[.685,-.392],[.821,-.237],[.88,-.097],
+      [.88,.097],[.821,.237],[.685,.392],[.53,.44]];
+    const vertices = [], triangles = [];
+    for (const [y,z] of path) {
+      const i = vertices.length/3;
+      vertices.push(-.071,y,z,.071,y,z);
+      if (i) triangles.push(i-2,i,i-1,i,i+1,i-1);
+    }
+    stripe.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    stripe.setIndex(triangles);
+    stripe.computeVertexNormals();
+    stamp(head, cream, stripe, 0,0,0);
+    for (const s of [-1,1]) {
+      patch(eyes, ice, s*.177,0,-.46, .098,.178,-s*.28,0,6);
+      patch(head, '#3887a5', s*.293,.203,-.403, .092,.045,-s*.37,.17*s,4);
+      const muff = new THREE.CylinderGeometry(.181,.182,.129,8);
+      stamp(head, carbon, muff, .49*s,.351,.011,0,0,PI/2);
+      patch(head, ember, .558*s,.351,.011, .283,.283,-s*PI/2);
+      patch(head, trim, .562*s,.351,.011, .143,.143,-s*PI/2);
+      // Raised paired chevrons on the back of the helmet.
+      for (const y of [.26,.439]) {
+        patch(head, cream, .116*s,y,.42, .303,.095,PI+.28*s,-.46*s,4);
+      }
+    }
+  }
+
+  if (dash) dashHead();
+  else if (spider) spiderHead();
   else if (pilot) pilotHead();
   else if (rabbit) rabbitHead();
   else kittenHead();
@@ -264,9 +307,16 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   ]);
   cord(chest, shade(suit,.28), [[0,-.004,-.257],[0,.124,-.291],[0,.211,-.304],[0,.353,-.276],[0,.437,-.237]], .016);
   patch(chest, gold, 0, .305, -.306, .044, .087, 0, 0, 4);
-  patch(chest, shade(suit,.34), -.184, .202, -.26, .175, .166, .42);
-  for(const s of [-1,1]) {
-    patch(chest, accent, -.184+s*.019, .205, -.276-s*.009, .065, .094, .42, -.63*s, 6);
+  if (dash) {
+    for(const side of [-1,1]){
+      patch(chest, cream, side*.146,.238,-.259,.324,.072,-side*.41,.395*side,4);
+      patch(chest, gold, side*.146,.166,-.262,.324,.048,-side*.41,.395*side,4);
+    }
+  } else {
+    patch(chest, shade(suit,.34), -.184, .202, -.26, .175, .166, .42);
+    for(const s of [-1,1]) {
+      patch(chest, accent, -.184+s*.019, .205, -.276-s*.009, .065, .094, .42, -.63*s, 6);
+    }
   }
   profile(chest, shade(suit,.4), [[.286,.28,.245,0,.065],
     [.359,.376,.322,0,.023],[.451,.354,.289,0,.027]]);
@@ -275,7 +325,13 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   puff(chest, accent, -.338, .313, .247, .128, .295, .083, -.78);
   puff(chest, accent, -.234, .283, .292, .122, .279, .077, .19);
 
-  if (spider) {
+  if (dash) {
+    for(const s of [-1,1]){
+      const length=s<0?.58:.39;
+      stamp(tail, ember, new THREE.BoxGeometry(.124,.054,length), .068*s,0,length/2,0,.18*s);
+      stamp(tail, gold, new THREE.BoxGeometry(.126,.056,.065), .097*s,0,length-.085,0,.18*s);
+    }
+  } else if (spider) {
     puff(tail, plum, 0,.163,.162, .593,.458,.503);
     puff(tail, iris, 0,.171,.328, .446,.291,.186);
     puff(tail, silk, 0,.193,.405, .151,.171,.085);
@@ -312,6 +368,12 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
     puff(elbow, spider ? silk : pilot ? peach : fur, 0,-.191,-.006, .213,.207,.219);
     puff(thigh, pilot ? navy : fur, 0,-.067,0, .213,.268,.241);
     puff(shin, pilot ? navy : fur, 0,-.048,0, .207,.255,.225);
+    if (dash) {
+      profile(foot, ember, [[-.098,.134,.193,0,-.043],[-.024,.135,.188,0,-.046],[.068,.108,.111]], 8);
+      profile(foot, cream, [[-.124,0,0],[-.124,.132,.188,0,-.043],[-.067,.139,.201,0,-.043]], 8);
+      profile(foot, gold, [[.032,.115,.146,0,-.018],[.078,.112,.115]], 6);
+      continue;
+    }
     puff(foot, spider ? iris : pilot ? leather : fur, 0,-.012,-.049, .249,.224,.333);
     if (pilot) {
       profile(foot, gold, [[.047,.116,.121],[.097,.119,.125]], 6);
@@ -345,7 +407,8 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
 const templates = new Map();
 export function createRunner(colorIndex = 0, skin = 'cat') {
   const spider = skin === 'spider';
-  if (!spider && skin !== 'human' && skin !== 'rabbit') skin = 'cat';
+  const dash = skin === 'dash';
+  if (!spider && !dash && skin !== 'human' && skin !== 'rabbit') skin = 'cat';
   const root = new THREE.Group();
   const rig = createSkeleton(skin);
   const { bones, hip, chest, head, eyes, tail, limbs } = rig;
@@ -365,21 +428,33 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   root.add(mesh);
 
   let clock = 0, phase = 0, speed = 0, air = 0, cheer = 0, cast = 0, hang = 0;
+  let bank = 0;
   let onGround = true, leading = 1, landing = 1;
 
   function animate(dt, state) {
     const { vx = 0, vy = 0, vz = 0, grounded = true, finished = false } = state;
+    const riding = dash && state.wallRun;
+    if (dash) {
+      // World normal projected onto the runner's right axis. The head stays
+      // more upright than the hips so the stance remains legible through turns.
+      const {wallX=0, wallZ=0, yaw=0}=state;
+      const side = wallX*cos(yaw) - wallZ*sin(yaw);
+      bank = damp(bank, riding ? side : 0, 21, dt);
+      hip.rotation.z = -bank*PI/2;
+    }
     clock += dt;
     speed = damp(speed, finished ? 0 : Math.min(1, Math.hypot(vx, vz) / 7), 16, dt);
     if (grounded) {
       if (!onGround) landing = 0;
       landing = Math.min(1, landing + dt * 4.8);
       phase += dt * (8 + speed * 9);
+    } else if (riding) {
+      phase += dt * (10 + speed * 11);
     } else if (onGround) {
       leading = cos(phase) >= 0 ? 1 : -1;
     }
     onGround = grounded;
-    air = damp(air, grounded ? 0 : 1, 25, dt);
+    air = damp(air, grounded || riding ? 0 : 1, 25, dt);
     cheer = damp(cheer, finished ? 1 : 0, 11, dt);
     if (spider) {
       cast = damp(cast, state.webTarget >= 0 ? 1 : 0, 32, dt);
@@ -413,9 +488,10 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       thigh.rotation.x = up;
       shin.rotation.x = knee;
       foot.rotation.x = toe - knee - up;
-      // Project the oval paws onto the ground to keep a planted foot in each stride.
-      const reach = .14 * (cos(up) + cos(up + knee)) + .012 * cos(toe) - .049 * sin(toe)
-        + Math.hypot(.112 * cos(toe), .1665 * sin(toe));
+      // Project the sole or oval paw so each stride keeps a planted foot.
+      const sole = dash ? .124*cos(toe) - .043*sin(toe) + .188*Math.abs(sin(toe))
+        : .012 * cos(toe) - .049 * sin(toe) + Math.hypot(.112 * cos(toe), .1665 * sin(toe));
+      const reach = .14 * (cos(up) + cos(up + knee)) + sole;
       support = Math.max(support, reach);
       const idle = (1 - speed) * (1 - air) * (1 - cheer);
       const tap = sin(clock * (2*PI/1.5)) * s;
@@ -425,7 +501,12 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       shoulder.rotation.z = s * (.215 + run * .1 + impact * .49 + air * (1.03 - rise * .28)
         + cheer * (1.92 + celebration * .18) + idle * .26 + wave * .69);
       elbow.rotation.x = .25 + run * .94 * (1-air) + .22 * air + .46 * cheer + idle * (.78 + tap * .32);
-      if (spider) {
+      if (dash) {
+        const brace = Math.max(0,-bank*s);
+        shoulder.rotation.x = lerp(shoulder.rotation.x, .51 + .21*forward, brace);
+        shoulder.rotation.z = lerp(shoulder.rotation.z, s*.38, brace);
+        elbow.rotation.x = lerp(elbow.rotation.x, .17, brace);
+      } else if (spider) {
         shoulder.rotation.x = lerp(shoulder.rotation.x, 1.76+hang*1.28, cast);
         shoulder.rotation.z = lerp(shoulder.rotation.z - s*idle*.26, (.42+hang*.39)*s, cast);
         elbow.rotation.x = lerp(elbow.rotation.x, .14, cast);
@@ -450,7 +531,14 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     head.rotation.y = -chest.rotation.y*.78 + .139*sin(clock*1.34)*idle;
     head.rotation.z = -chest.rotation.z*.45 + .074*sin(clock*2.094)*idle;
     eyes.scale.y = 1 - .94 * Math.max(0,1-Math.abs(((clock+colorIndex*.43)%3.61) - 2.32)/.093);
-    if (spider) {
+    if (dash) {
+      // Turn the hip's vertical foot support onto the wall normal.
+      hip.position.x = -bank*(WALL_CONTACT-support);
+      chest.rotation.z += bank*.75;
+      head.rotation.z += bank*.37;
+      hip.position.y += Math.abs(bank)*.13;
+      tail.rotation.set(.94-.91*run+.13*sin(clock*11), -.42+.16*stride*run, .27*bank);
+    } else if (spider) {
       tail.rotation.set(.09*breathe + .15*air, .14*stride*run, .13*celebration*cheer);
     } else if (skin === 'human') {
       tail.rotation.copy(chest.rotation);

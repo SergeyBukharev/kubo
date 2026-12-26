@@ -79,7 +79,7 @@ try{
   })
   assert.equal(screen.aa,false)
   assert.equal(screen.filter,'pixelated')
-  assert.deepEqual([screen.width,screen.height],[359,208])
+  assert.deepEqual([screen.width,screen.height],[331,192])
   assert.ok(screen.codes.length>12,'Blank game screen')
   const rgb5=Array.from({length:32},(_,i)=>Math.round(i*255/31))
   assert.ok(screen.codes.every(value=>rgb5.includes(value)),'Unexpected colour outside RGB555')
@@ -120,6 +120,9 @@ try{
   }
   await touch('touchEnd')
   await until(()=>mobile.sent.at(-1).z===0,'Release joystick')
+  // Do not let a late respawn from the previous jump reset the orbit mid-drag.
+  await b.tap('#refresh')
+  await until(()=>peer()?.state.started===false,'Fresh start before camera move')
   await touch('touchStart',{x:260,y:303,id:3})
   await touch('touchMove',{x:324,y:325,id:3})
   await touch('touchEnd')
@@ -139,7 +142,11 @@ try{
   await a.click('#party')
   assert.equal(await a.locator('#roster div').count(),2)
   assert.equal(await a.inputValue('#url'),url+'/?level=1&room=RACE')
+  // Wait for both transitions. A previous pause snapshot must not satisfy
+  // the new pause check when the two dialogs open in quick succession.
+  await until(()=>desktop.states.at(-1).players[0].state.paused,'Roster pause')
   await a.click('.close')
+  await until(()=>!desktop.states.at(-1).players[0].state.paused,'Resume after roster')
   await a.click('#menu')
   await until(()=>desktop.states.at(-1).players[0].state.paused,'Server pause')
   const elapsed=desktop.states.at(-1).players[0].state.elapsed

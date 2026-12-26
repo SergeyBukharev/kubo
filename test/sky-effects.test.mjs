@@ -65,10 +65,10 @@ test('sky follows an off-centre perspective camera in the editor',()=>{
 })
 
 test('The game raster follows the aspect ratio, including portrait and wide phones',()=>{
-  assert.deepEqual(rasterSize(1280,960),[277,208])
-  assert.deepEqual(rasterSize(1280,720),[370,208])
-  assert.deepEqual(rasterSize(390,844),[208,450])
-  assert.deepEqual(rasterSize(2400,900),[480,180])
+  assert.deepEqual(rasterSize(1280,960),[256,192])
+  assert.deepEqual(rasterSize(1280,720),[341,192])
+  assert.deepEqual(rasterSize(390,844),[192,416])
+  assert.deepEqual(rasterSize(2400,900),[432,162])
   assert.deepEqual(rasterSize(1280,720,true),[640,360])
   assert.deepEqual(rasterSize(0,0),[1,1])
 })
@@ -96,13 +96,23 @@ test('One nearest-neighbour target handles the palette and wave without a frameb
   assert.equal(u.front.value,0)
   assert.equal(u.frame.value,buffer.texture)
   assert.equal(buffer.width,640)
-  time+=710
+  assert.equal(u.band.value,44*8)
+  const far=Math.hypot(160-60,450)-20
+  time+=760
   wave.render(scene,camera)
-  assert.ok(u.front.value>=Math.hypot(160-60,450)-20)
-  time+=400
+  assert.ok(u.front.value>0&&u.front.value<far*.6)
+  time+=850
+  wave.render(scene,camera)
+  assert.ok(u.front.value>=far)
+  time+=1100
   wave.render(scene,camera)
   assert.equal(u.front.value,-1)
   assert.equal(wave.active,false)
+  for(const size of [500,1080]){
+    renderer.domElement.getBoundingClientRect=()=>({left:0,top:0,width:size*1.8,height:size})
+    wave.trigger(popup)
+    assert.equal(u.band.value,8*Math.min(96,size*.13))
+  }
   motion.matches=true
   renderer.domElement.width=320
   wave.trigger(popup)

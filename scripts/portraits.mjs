@@ -35,6 +35,7 @@ try {
       ['human', .602, 1.207, .105],
       ['rabbit', .648, 1.194, -.092],
       ['spider', .807, 1.137, -.088],
+      ['dash', .648, 1.2, -.142],
     ]) {
       const actor = createRunner(0, skin);
       // Keep the tip of the kitten's tail behind the body for the headshot.
@@ -52,6 +53,7 @@ try {
     return result;
   });
   for (const [skin, bytes] of Object.entries(portraits)) {
+    if (process.argv.length>2 && !process.argv.slice(2).includes(skin)) continue;
     await writeFile(new URL(`../public/${skin}.png`, import.meta.url), Buffer.from(bytes, 'base64'));
   }
 } finally {
