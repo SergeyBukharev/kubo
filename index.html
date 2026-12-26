@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./game.css">
   <link rel="stylesheet" href="./library.css">
-  <link rel="modulepreload" href="./chunk-JBXV35D3.js">
+  <link rel="modulepreload" href="./chunk-55VAV3II.js">
   <script type="module" src="./game.js"></script>
 </head>
 <body>
@@ -68,7 +68,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18a10 10 0 1 1 17 0M12 14l5-6M5 12h1m6-7v1"/><circle cx="12" cy="14" r="1"/></svg>
         <b id="speed">0,0</b><small>м/с</small><i></i><span id="technique">На старте</span>
       </div>
-      <div class="glass" id="drillHint" hidden><svg><use href="#jump"/></svg>Беги вперёд и прыгни у стены слева</div>
+      <div class="glass" id="drillHint" hidden><svg><use href="#jump"/></svg><span>Беги вперёд и прыгни у стены слева</span></div>
       <div class="actions">
         <button class="glass square" id="refresh" title="Начать заново" aria-label="Перезапустить забег"><svg><use href="#turn"/></svg></button>
         <button id="party" class="glass" title="Игроки на сервере и приглашение" aria-label="Игроки на сервере и приглашение"><svg><use href="#people"/></svg><b id="count">1</b><i></i></button>
@@ -103,16 +103,15 @@
     </section>
     <section id="skins" hidden>
       <div id="identity"><img alt="" id="portrait" src="./cat.png" referrerpolicy="no-referrer"><div><strong id="nickname">Игрок</strong><small id="personal"></small></div></div>
-      <div id="drillHelp" hidden>
-        <p><b>Бег по стене.</b> Разгонись вдоль стены со стрелками и прыгни. Продолжай двигаться вперёд, чтобы удержаться.</p>
-        <p><b>Отталкивание.</b> Прыгни ещё раз, чтобы перелететь на другую стену или платформу. Отпусти движение, чтобы спуститься.</p>
-        <p>Внизу сплошной пол. Тренируйся сколько хочешь, а кнопкой перезапуска возвращайся на старт.</p>
-      </div>
       <div id="choices" role="group" aria-label="Скины">
+        <button data-skin="dash" hidden><img loading="lazy" src="./dash.png" draggable="false" alt="">Дэш<svg><use href="#tick"/></svg></button>
         <button data-skin="cat"><img src="./cat.png" draggable="false" alt="">Кот<svg><use href="#tick"/></svg></button>
         <button data-skin="human"><img loading="lazy" src="./human.png" draggable="false" alt="">Человек<svg><use href="#tick"/></svg></button>
         <button data-skin="rabbit"><img loading="lazy" src="./rabbit.png" draggable="false" alt="">Кролик<svg><use href="#tick"/></svg></button>
         <button data-skin="spider"><img loading="lazy" src="./spider.png" draggable="false" alt="">Паук<svg><use href="#tick"/></svg></button>
+      </div>
+      <div id="drillHelp" hidden>
+        <p>Разгонись вдоль стены и прыгни. Удерживай движение вперёд, чтобы бежать по стене. Второй прыжок оттолкнёт тебя от стены.</p>
       </div>
       <p id="webHint"><span>Щёлкни по острову, чтобы зацепиться. Вращай камеру правой кнопкой мыши.</span><span>Коснись острова или потяни кнопку паутины. Отпусти на бирюзовой метке.</span> Прыжок отпустит нить.</p>
       <button id="wear" class="lime">Готово</button>

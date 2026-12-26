@@ -78,8 +78,23 @@ dialog button,dialog a{font-size:16px;min-height:48px;border-radius:14px}
 #speed{min-width:2.15em;text-align:right}
 #technique{font-size:.8em;text-align:center;min-width:5.3em}
 #drillStats.running #technique,#drillStats.running svg{color:var(--lime)}
-#drillHelp{display:grid;gap:10px}
-#drillHelp b{color:var(--ink);font-weight:950}
+#drillHelp p{font-size:14px;line-height:1.3}
+.training #identity{display:none}
+.training #choices{grid-template-columns:1fr 1fr;gap:10px;padding-bottom:2px}
+.training #choices button{font-size:16px;padding:8px 4px}
+.training #choices button::after{content:"Бег по стенам";font-size:12px;font-weight:850;color:#425e76}
+.training #choices [data-skin=spider]::after{content:attr(data-ability)}
+.training #webHint{margin-bottom:3px}
+.training.spider #profile{background:#cdc1fc}
+.training.spider #drillStats.running #technique,.training.spider #drillStats.running svg{color:#8ffbea}
+.training.spider #drillHint{pointer-events:none}
+.training.touch #reticle:not([hidden]) + .hud #drillHint{visibility:hidden}
+@media(orientation:landscape) and (max-height:440px){
+  .training #choices button{display:grid;grid-template-columns:52px 1fr;gap:2px 6px;padding:4px;text-align:left}
+  .training #choices img{grid-row:1/3;width:52px}
+  .training #choices button::after{grid-column:2}
+  .training #choices svg{right:3px;top:3px}
+}
 #drillHint{position:absolute;display:flex;align-items:center;gap:8px;bottom:calc(var(--bottom) + 64px);left:50%;translate:-50% 0;white-space:nowrap;border-radius:14px;font-weight:900;font-size:15px;padding:9px 13px}
 #drillHint svg{width:18px;height:18px;color:var(--lime)}
 .training #profile,.training #portrait{background-color:#ffb247;background-image:none}
