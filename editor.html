@@ -29,7 +29,8 @@
   <link rel="icon" sizes="48x48" href="./kubo-48.png" type="image/png">
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./editor.css">
-  <link rel="modulepreload" href="./chunk-QUJJC7PF.js">
+  <link rel="stylesheet" href="./library.css">
+  <link rel="modulepreload" href="./chunk-QPXSZBYV.js">
   <script type="module" src="./editor.js"></script>
 </head>
 <body>
@@ -67,13 +68,15 @@
       <svg><use href="#edit-icon"/></svg>
       <small id="saved" role="status">Загрузка…</small>
     </button>
-    <button id="test" title="Проверить трассу"><svg><use href="#play-icon"/></svg>Тест</button>
+    <button id="my-levels" aria-label="Мои трассы" title="Мои трассы"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 4h18"/></svg><span>Мои трассы</span></button>
+    <button id="save-course" aria-label="Сохранить трассу" title="Сохранить трассу (Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 0v6h8V3M7 21v-7h10v7"/></svg><span>Сохранить</span></button>
+    <button id="test" aria-label="Проверить трассу" title="Проверить трассу"><svg><use href="#play-icon"/></svg><span>Тест</span></button>
     <button id="publish" class="primary" aria-label="Опубликовать" title="Опубликовать"><svg><use href="#publish-icon"/></svg><span>Опубликовать</span></button>
   </header>
 
   <main>
     <section id="view" aria-label="Предпросмотр трассы">
-      <canvas id="scene" aria-label="Тяните остров для перемещения, небо для поворота. Для высоты используйте стрелки вверх и вниз, Ctrl с левой кнопкой или зажатое колёсико."></canvas>
+      <canvas id="scene" aria-label="Тяните остров для перемещения, небо для поворота. Стрелки влево и вправо двигают остров, вверх и вниз меняют высоту. С Shift стрелки меняют ширину и длину."></canvas>
       <strong id="marker" aria-hidden="true" hidden></strong>
       <strong id="spawn" aria-label="Место появления игрока" hidden>Старт</strong>
       <div class="tools history">
@@ -92,12 +95,22 @@
         <button class="square" id="fit" aria-label="Показать всю трассу" title="Показать всю трассу"><svg><use href="#fit-icon"/></svg></button>
         <button id="third-person" aria-pressed="false" title="Показать трассу со старта от третьего лица"><svg><use href="#player-icon"/></svg><span>От 3-го лица</span></button>
       </div>
-      <div class="tools elevation" role="group" aria-label="Высота выбранной платформы">
-        <button class="square" id="raise" aria-label="Поднять платформу на полметра" aria-keyshortcuts="ArrowUp" title="Поднять на 0,5 м (↑)"><svg><use href="#up-icon"/></svg></button>
-        <output id="height-value" for="y"></output>
-        <button class="square" id="lower" aria-label="Опустить платформу на полметра" aria-keyshortcuts="ArrowDown" title="Опустить на 0,5 м (↓)"><svg><use href="#up-icon"/></svg></button>
+      <div class="tools elevation" role="group" aria-label="Режим стрелок">
+        <button id="move-mode" aria-pressed="true" title="Перемещение и высота (← → ↑ ↓)">
+          <svg aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></svg>Сдвиг
+        </button>
+        <button id="resize-mode" aria-pressed="false" title="Ширина и длина (Shift + стрелки)">
+          <svg aria-hidden="true"><path d="M14 3h7v7M3 14v7h7M4 20 20 4M3 8V3h5m8 18h5v-5"/></svg>Размер
+        </button>
+        <output id="height-value" for="x y w d"></output>
       </div>
-      <p id="hint">Тяните остров для переноса, небо для поворота камеры.<br>Для высоты зажмите Ctrl + ЛКМ или колёсико и тяните.</p>
+      <div id="handles" role="group" aria-label="Стрелки выбранной платформы" hidden>
+        <button class="square" id="move-left"><svg aria-hidden="true"><use href="#up-icon"/></svg></button>
+        <button class="square" id="move-right"><svg aria-hidden="true"><use href="#up-icon"/></svg></button>
+        <button class="square" id="raise"><svg aria-hidden="true"><use href="#up-icon"/></svg></button>
+        <button class="square" id="lower"><svg aria-hidden="true"><use href="#up-icon"/></svg></button>
+      </div>
+      <p id="hint">← → сдвиг · ↑ ↓ высота · Shift + стрелки меняют размер<br>Тяните остров для переноса, небо для поворота камеры.</p>
       <p id="notice" role="alert" hidden></p>
     </section>
 
@@ -142,6 +155,24 @@
       <p id="problem" role="alert" hidden></p>
       <div class="row"><button type="button" id="new">Новая трасса</button><button id="apply" class="primary">Готово</button></div>
     </form>
+  </dialog>
+  <dialog id="save-dialog" aria-labelledby="save-title">
+    <form id="save-form">
+      <div class="row"><h2 id="save-title">Сохранить трассу</h2><button type="button" data-close class="square" aria-label="Закрыть"><svg><use href="#close-icon"/></svg></button></div>
+      <label for="save-name">Название</label>
+      <input id="save-name" type="text" maxlength="36" required autocomplete="off">
+      <p>Трасса появится в разделе «Мои трассы» на этом устройстве.</p>
+      <p id="save-error" role="alert" hidden></p>
+      <button class="primary" id="save-confirm">Сохранить</button>
+      <button id="save-copy" type="button" hidden><svg><use href="#copy-icon"/></svg>Сохранить копию</button>
+    </form>
+  </dialog>
+  <dialog id="switch-dialog" aria-labelledby="switch-title">
+    <div class="row"><h2 id="switch-title">Сохранить черновик?</h2><button data-close class="square" aria-label="Отмена"><svg><use href="#close-icon"/></svg></button></div>
+    <p>Открытие трассы заменит текущий черновик. Можно сохранить его отдельной картой.</p>
+    <p id="switch-error" role="alert" hidden></p>
+    <button class="primary" id="save-switch">Сохранить и открыть</button>
+    <button id="discard-switch">Открыть без сохранения</button>
   </dialog>
   <dialog id="reset" aria-labelledby="reset-title">
     <h2 id="reset-title">Начать заново?</h2>

@@ -29,7 +29,8 @@
   <link rel="icon" sizes="48x48" href="./kubo-48.png" type="image/png">
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./game.css">
-  <link rel="modulepreload" href="./chunk-QUJJC7PF.js">
+  <link rel="stylesheet" href="./library.css">
+  <link rel="modulepreload" href="./chunk-QPXSZBYV.js">
   <script type="module" src="./game.js"></script>
 </head>
 <body>
@@ -94,7 +95,12 @@
   </main>
   <dialog id="panel" aria-labelledby="title">
     <header><h1 id="title"></h1><button class="close" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
-    <section id="courses" hidden><div id="list"></div><a class="lime" href="./editor.html"><svg><use href="#build"/></svg>Конструктор трасс</a><a id="remix" class="soft">Открыть эту трассу в редакторе</a></section>
+    <section id="courses" hidden>
+      <button class="soft" id="my-levels"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 4h18"/></svg>Мои трассы</button>
+      <div id="list"></div>
+      <a class="lime" href="./editor.html"><svg><use href="#build"/></svg>Конструктор трасс</a>
+      <a id="remix" class="soft">Открыть эту трассу в редакторе</a>
+    </section>
     <section id="skins" hidden>
       <div id="identity"><img alt="" id="portrait" src="./cat.png" referrerpolicy="no-referrer"><div><strong id="nickname">Игрок</strong><small id="personal"></small></div></div>
       <div id="drillHelp" hidden>
