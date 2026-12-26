@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./editor.css">
   <link rel="stylesheet" href="./library.css">
-  <link rel="modulepreload" href="./chunk-55VAV3II.js">
+  <link rel="modulepreload" href="./chunk-MOTT3DWU.js">
   <script type="module" src="./editor.js"></script>
 </head>
 <body>
@@ -58,6 +58,7 @@
     <symbol id="check-icon" viewBox="0 0 24 24"><path d="M5 21V4c5-3 9 3 15 0v10c-6 3-10-3-15 0"/></symbol>
     <symbol id="spring-icon" viewBox="0 0 24 24"><path d="m5 10 7-6 7 6m-14 6 7-6 7 6M4 21h16"/></symbol>
     <symbol id="ice-icon" viewBox="0 0 24 24"><path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M4 11l3-2-1-4m12 14-1-4 3-2M4 13l3 2-1 4M18 5l-1 4 3 2"/></symbol>
+    <symbol id="eye-icon" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
 
   <header>
@@ -94,6 +95,14 @@
         <button class="square" id="zoom-out" aria-label="Отдалить" title="Отдалить"><svg><use href="#minus-icon"/></svg></button>
         <button class="square" id="fit" aria-label="Показать всю трассу" title="Показать всю трассу"><svg><use href="#fit-icon"/></svg></button>
         <button id="third-person" aria-pressed="false" title="Показать трассу со старта от третьего лица"><svg><use href="#player-icon"/></svg><span>От 3-го лица</span></button>
+      </div>
+      <div class="tools reach" role="group" aria-label="Дальность способностей">
+        <button id="hero" aria-haspopup="dialog" aria-controls="heroes">
+          <img id="hero-portrait" alt="" width="36" height="36">
+          <span><small id="reach-label"></small><strong id="reach-value"></strong></span>
+          <svg aria-hidden="true"><use href="#left-icon"/></svg>
+        </button>
+        <button class="square" id="show-reach" aria-pressed="true" aria-label="Показать зону досягаемости" title="Показать или скрыть зону досягаемости"><svg aria-hidden="true"><use href="#eye-icon"/></svg></button>
       </div>
       <div class="tools elevation" role="group" aria-label="Режим стрелок">
         <button id="move-mode" aria-pressed="true" title="Перемещение и высота (← → ↑ ↓)">
@@ -140,6 +149,13 @@
       <button id="add" class="primary" title="Добавить после выбранной платформы"><svg><use href="#plus-icon"/></svg>Добавить<span class="desktop">платформу</span></button>
     </section>
   </main>
+
+  <dialog id="heroes" aria-labelledby="heroes-title">
+    <div class="row"><h2 id="heroes-title">Дальность героев</h2><button data-close class="square" aria-label="Закрыть"><svg><use href="#close-icon"/></svg></button></div>
+    <p id="reach-info"></p>
+    <div id="hero-choices"></div>
+    <p>Прыжки рассчитаны с разбега. Кот замедляет время, но дальность прыжка остаётся прежней.</p>
+  </dialog>
 
   <dialog id="properties" aria-labelledby="properties-title">
     <form id="options">
