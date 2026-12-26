@@ -95,7 +95,20 @@ dialog button,dialog a{font-size:16px;min-height:48px;border-radius:14px}
 #choices img{width:100%;max-width:96px;aspect-ratio:1;object-fit:contain;border-radius:13px}
 #choices svg{background:#1a593b;color:white;border-radius:50%;width:23px;height:23px;padding:4px;position:absolute;top:4px;right:4px}
 #choices [aria-pressed=false] svg{display:none}
-body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.touch #webHint span{display:none}
+body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.touch #webHint span:first-child,body:not(.touch) #webHint span:last-child,body:not(.spider) #cameraKey kbd,.spider #cameraKey svg{display:none}
+.spider #view{cursor:crosshair}
+.spider #view:active{cursor:grabbing}
+.spider #view.tracking{cursor:none}
+#reticle{position:absolute;left:0;top:0;pointer-events:none;color:#fff;width:32px;height:32px;margin:-16px;filter:drop-shadow(0 1px 1px #07182d);will-change:transform}
+#reticle svg{width:100%;height:100%;stroke-width:2.4;filter:drop-shadow(0 0 1px #07182d)}
+#reticle[data-state=ready]{color:#67ffed}
+#reticle[data-state=blocked]{color:#ff9181}
+#reticle:not([data-state=blocked]) path:last-child,#reticle[data-state=blocked] circle{display:none}
+#reticle span{position:absolute;bottom:calc(100% + 4px);left:50%;translate:-50%;padding:3px 8px;white-space:nowrap;background:#102344eb;border-radius:9px;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums}
+#reticle span:empty{display:none}
+#reticle.below span{top:calc(100% + 4px);bottom:auto}
+.touch #reticle{width:38px;height:38px;margin:-19px}
+@media(max-width:1190px){.spider #keys span:last-child{display:none}}
 #webHint{font-size:14px;margin:0 0 10px;line-height:1.3}
 #web{position:absolute;right:calc(var(--right) + 2vw + var(--leap)*.26);bottom:calc(var(--mid) + var(--leap)*.5 + 14px);width:calc(var(--leap)*.8);height:calc(var(--leap)*.8);min-height:0;border-radius:50%;padding:0;touch-action:none;color:white;background:#7046ce;border:3px solid #e9dcff;box-shadow:0 4px 0 #452587,0 6px 14px #0d2a5c3d,inset 0 -4px 0 #5634ad}
 #web svg{width:65%;height:65%}
