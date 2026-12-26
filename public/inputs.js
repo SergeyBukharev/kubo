@@ -163,11 +163,12 @@ export function controls({scene,invert,resetCamera,respawn,menu,disabled,spider}
   addEventListener('visibilitychange',clear)
   const key=(a,b)=>Number(keys.has(a)||keys.has(b))
   return {clear,aim,read(yaw,ready,willStep){
-    if(disabled())return {x:0,z:0,jump:false,web:false,ability:false}
+    if(disabled())return {x:0,z:0,jump:false,jumpDown:false,web:false,ability:false}
     const u=jx+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')
     const v=jz+key('KeyS','ArrowDown')-key('KeyW','ArrowUp')
     const s=Math.sin(yaw),c=Math.cos(yaw),l=Math.max(1,Math.hypot(u,v))
     const input={x:(u*c+v*s)/l,z:(v*c-u*s)/l,jump:ready&&jumps>0}
+    input.jumpDown=keys.has('Space')||press!==null
     input.web=false
     input.ability=power!==null||keys.has('ShiftLeft')||keys.has('ShiftRight')
     if(spider())aim.read(input,keys.has('KeyE'),willStep)

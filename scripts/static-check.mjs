@@ -18,7 +18,7 @@ const server=createServer(async(req,res)=>{
   }catch{res.writeHead(404).end()}
 }).listen(0,'127.0.0.1')
 await once(server,'listening')
-const url='http://127.0.0.1:'+server.address().port+'/kubo/'
+const url=process.argv[2]||'http://127.0.0.1:'+server.address().port+'/kubo/'
 const errors=[],music=[]
 let browser
 async function open(href){
@@ -31,6 +31,36 @@ async function open(href){
   })
   await p.goto(href)
   return p
+}
+
+async function checkJumps(page){
+  // The solo build has no snapshots. Measure each flight with the actual
+  // race clock and the two jump indicators, independently of GPU speed.
+  await page.evaluate(()=>{
+    const button=document.getElementById('leap')
+    const clock=document.getElementById('time')
+    const seconds=()=>Number(clock.textContent.split(':')[1])
+    let takeoff=0
+    window.flights=[]
+    new MutationObserver(()=>{
+      if(button.dataset.left==='1')takeoff=seconds()
+      if(button.dataset.left==='2')window.flights.push(seconds()-takeoff)
+    }).observe(button,{attributes:true,attributeFilter:['data-left']})
+  })
+  const cdp=await page.context().newCDPSession(page)
+  const box=await page.locator('#leap').boundingBox()
+  const press=()=>cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+    {x:box.x+box.width/2,y:box.y+box.height/2,id:1}
+  ]})
+  const release=()=>cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await Promise.all([press(),release()])
+  await page.waitForFunction(()=>window.flights.length===1)
+  await press()
+  await page.waitForFunction(()=>window.flights.length===2)
+  await release()
+  const [short,long]=await page.evaluate(()=>window.flights)
+  assert.ok(short>.35&&short<.73&&long>.72&&long<1&&long>short+.1,JSON.stringify({short,long}))
+  console.log('Solo tap and hold in seconds',short.toFixed(2),long.toFixed(2))
 }
 try{
   const opts={args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],executablePath:process.env.BROWSER_PATH}
@@ -46,6 +76,7 @@ try{
     if(!i)await game.tap('#invert')
     assert.equal(await game.getAttribute('#invert','aria-pressed'),'false')
     await game.tap('#continue')
+    if(!i)await checkJumps(game)
   }
   assert.deepEqual(music,['cozy.mp3','ice.mp3','canyon.mp3'])
   await game.tap('#editor')

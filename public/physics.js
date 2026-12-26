@@ -1,4 +1,5 @@
 import {moveInTraining,resetParkour,stepParkour} from './parkour.js'
+import {updateJump,launch,cutJump} from './jump.js'
 
 export const TICK = 1/60
 export const SPEED = 7
@@ -7,7 +8,8 @@ const JUMP = 10.3
 const SPRING = 16
 const GLIDE_FALL = 2.2
 export const SLOW_RATE = .45
-const FOOT_RADIUS = .20
+const FOOT_RADIUS = .40
+const LIP_HEIGHT = .14
 export const WEB_RANGE = 28
 export const webRange = () => WEB_RANGE
 export const WEB_DROP = 2.65
@@ -58,7 +60,7 @@ export function createPlayer(level) {
   const {x, y, z} = level.platforms[0]
   const p={x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
     coins:[],elapsed:0,started:false,finished:false,falls:0,buffer:0,grace:0,
-    jumpHeld:false,airJumpUsed:false,thirdJumpUsed:false,paused:false,slow:false,gliding:false,
+    jumpHeld:false,cuttable:false,airJumpUsed:false,thirdJumpUsed:false,paused:false,slow:false,gliding:false,
     webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
   if(level.training)resetParkour(p)
   return p
@@ -72,7 +74,7 @@ export function respawn(player, level) {
   const ground = player.checkpoint
   const {x,y,z} = level.platforms[ground]
   Object.assign(player,{x,y,z,vx:0,vy:0,vz:0,yaw:0,ground,grounded:true,grace:0,buffer:0,
-    finished:false,jumpHeld:false,airJumpUsed:false,thirdJumpUsed:false,paused:false})
+    finished:false,jumpHeld:false,cuttable:false,airJumpUsed:false,thirdJumpUsed:false,paused:false})
   clearAbility(player)
   if(level.training)resetParkour(player)
   else player.falls++
@@ -80,6 +82,35 @@ export function respawn(player, level) {
 
 export function above(x,z,block,margin=0) {
   return Math.abs(x-block.x) <= block.w/2+margin && Math.abs(z-block.z) <= block.d/2+margin
+}
+
+// A round footprint lets the outside foot catch the lip without making
+// square, invisible platforms beyond the corners. The shadow uses it too.
+export function footOverlap(x,z,b) {
+  const dx=Math.max(0,Math.abs(x-b.x)-b.w/2)
+  const dz=Math.max(0,Math.abs(z-b.z)-b.d/2)
+  return dx*dx+dz*dz<=FOOT_RADIUS*FOOT_RADIUS
+}
+
+function landsOn(p,b,oldX,oldY,oldZ,wasGrounded) {
+  if(p.vy>0 || p.y>b.y)return false
+  const end=footOverlap(p.x,p.z,b)
+  if(oldY<b.y){
+    // Allow a small step up when approaching a lip from just below it.
+    // Never lift a departing player or catch a jump through the underside.
+    return !wasGrounded && p.y>=b.y-LIP_HEIGHT && end && !footOverlap(oldX,oldZ,b)
+  }
+  if(end)return true
+  // For a fast approach check the instant the soles crossed the top plane.
+  // A runner walking off the surface must be free to leave it.
+  if(wasGrounded || oldY===p.y)return false
+  const t=(oldY-b.y)/(oldY-p.y)
+  return footOverlap(oldX+(p.x-oldX)*t,oldZ+(p.z-oldZ)*t,b)
+}
+
+function seatOnEdge(p,b) {
+  p.x=Math.max(b.x-b.w/2,Math.min(b.x+b.w/2,p.x))
+  p.z=Math.max(b.z-b.d/2,Math.min(b.z+b.d/2,p.z))
 }
 
 export const hasCoin = block => block.type==='normal' || block.type==='ice'
@@ -217,8 +248,10 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   let x = Number.isFinite(input.x) ? input.x : 0
   let z = Number.isFinite(input.z) ? input.z : 0
   let length = Math.hypot(x,z)
-  const press=input.jump && !p.jumpHeld
   p.slow=skin==='cat' && input.ability===true
+  const elapsed=dt
+  if(p.slow)dt*=SLOW_RATE
+  const press=updateJump(p,input,dt)
   p.gliding=skin==='human' && input.ability===true && (!p.grounded || !!press || p.buffer>0)
   if(p.gliding && length<.01) {
     x=-Math.sin(p.yaw)
@@ -243,8 +276,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   }
   if (skin!=='spider') p.webGlide=false
   if (!p.started && (length>.01 || input.jump || p.webTarget>=0)) p.started=true
-  if (p.started) p.elapsed+=dt
-  if (p.slow) dt*=SLOW_RATE
+  if (p.started) p.elapsed+=elapsed
 
   const platforms = level.platforms
   const surface = platforms[p.ground]
@@ -262,30 +294,28 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     p.vz += dz*factor
     if (length>.01) p.yaw=Math.atan2(-x,-z)
   }
-  p.jumpHeld=!!input.jump
-  p.buffer=press ? .145 : Math.max(0,p.buffer-dt)
-  p.grace=p.grounded ? .115 : Math.max(0,p.grace-dt)
   if (kick) {
     if(length<.01) p.yaw=aim
     p.vx=-Math.sin(p.yaw)*SPEED
     p.vz=-Math.cos(p.yaw)*SPEED
-    p.vy=Math.max(JUMP,p.vy)
-    p.buffer=p.grace=0
+    launch(p,Math.max(JUMP,p.vy))
   } else if (p.buffer>0 && jumpsLeft(p,skin)>0 && p.webTarget<0) {
     // Coyote time still counts as a ground jump. Preserve an early spring boost.
     p.thirdJumpUsed=p.grace<=0 && p.airJumpUsed
     p.airJumpUsed=p.grace<=0
-    p.vy=p.airJumpUsed ? Math.max(JUMP,p.vy+1) : JUMP
-    p.buffer=0
-    p.grace=0
+    launch(p,p.airJumpUsed ? Math.max(JUMP,p.vy+1) : JUMP,p.vy<=JUMP)
   }
 
-  const oldY=p.y
+  const oldX=p.x,oldY=p.y,oldZ=p.z,wasGrounded=p.grounded
   if(p.webTarget>=0) {
     p.webGlide=true
+    p.cuttable=false
     p.buffer=p.grace=0
     pullWeb(p,platforms[p.webTarget],cast,dt)
-  } else p.vy=fall(p.vy,dt,p.gliding)
+  } else {
+    cutJump(p,input)
+    p.vy=fall(p.vy,dt,p.gliding)
+  }
   if(level.training) {
     // Reuse the spider's full flight controls with the hall's solid walls.
     moveInTraining(p,level,dt,x,z,GRAVITY)
@@ -307,13 +337,15 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     if (block.type==='ghost') continue
     if (hasCoin(block) && Math.abs(p.y-block.y)<1.65 &&
         (p.x-block.x)**2+(p.z-block.z)**2<1.55 && !p.coins.includes(i)) p.coins.push(i)
-    if (p.vy<=0 && oldY>=block.y && p.y<=block.y && block.y>floor && above(p.x,p.z,block,FOOT_RADIUS)) {
+    if (block.y>floor && landsOn(p,block,oldX,oldY,oldZ,wasGrounded)) {
       p.ground=i
       floor=block.y
     }
   }
   if (p.ground>=0) {
     const block=platforms[p.ground]
+    if(!wasGrounded)seatOnEdge(p,block)
+    p.cuttable=false
     p.webTarget=-1
     p.webPoint=null
     p.webGlide=false
@@ -325,8 +357,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     if (block.type==='spring') {
       p.ground=-1
       p.grounded=false
-      p.vy=SPRING
-      p.buffer=p.grace=0
+      launch(p,SPRING,false)
     } else if (block.type==='check') {
       p.checkpoint=Math.max(p.ground,p.checkpoint)
     } else if (block.type==='finish') {

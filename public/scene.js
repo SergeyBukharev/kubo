@@ -2,7 +2,7 @@ import * as T from 'three'
 import {createRunner,runnerColors} from './runner.js'
 import {buildWorld} from './world.js'
 import {buildTrainingWorld} from './training-world.js'
-import {above,selectAnchor,webRange,SLOW_RATE} from './physics.js'
+import {footOverlap,selectAnchor,webRange,SLOW_RATE} from './physics.js'
 import {createWebPicker} from './web-pick.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
@@ -218,12 +218,16 @@ export function createScene(canvas,level,preview=null){
           line.lookAt(end)
         }
       }
-      let floor=-Infinity
+      let floor=-Infinity,support
       for(const block of level.platforms)
-        if(block.type!=='ghost'&&block.y<=position.y+.21&&block.y>floor&&above(position.x,position.z,block))floor=block.y
+        if(block.type!=='ghost'&&block.y<=position.y+.21&&block.y>floor&&footOverlap(position.x,position.z,block)){
+          floor=block.y
+          support=block
+        }
       blob.visible=!overlap&&Number.isFinite(floor)
       if(blob.visible){
-        blob.position.set(position.x,floor+.048,position.z)
+        blob.position.set(T.MathUtils.clamp(position.x,support.x-support.w/2,support.x+support.w/2),
+          floor+.048,T.MathUtils.clamp(position.z,support.z-support.d/2,support.z+support.d/2))
         blob.scale.setScalar(Math.max(.6,1.09-(position.y-floor)*.09))
         if(mine&&!p.grounded&&position.y-floor>.28){
           landing.visible=true

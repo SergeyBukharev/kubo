@@ -80,7 +80,7 @@
       <a id="editor" href="/editor.html" class="lime" title="Конструктор" aria-label="Конструктор"><svg><use href="#build"/></svg><span>Конструктор</span></a>
       <div id="keys" class="glass">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Бег</span>
-        <span><kbd>Пробел</kbd> <b id="jumpLabel">Прыжок ×2</b></span>
+        <span title="Держи пробел дольше, чтобы прыгнуть выше"><kbd>Пробел</kbd> <b id="jumpLabel">Прыжок ×2</b></span>
         <span id="abilityKey"><kbd>Shift</kbd> <b></b></span>
         <span id="webKey"><kbd>ЛКМ</kbd> Паутина</span>
         <span id="cameraKey"><kbd>ПКМ</kbd><svg><use href="#mouse"/></svg> Обзор</span>
@@ -123,6 +123,7 @@
     </section>
     <section id="options" hidden>
       <p>Ваш таймер остановлен. Остальные игроки продолжают забег.</p>
+      <p class="jump-tip">Нажми и сразу отпусти для короткого прыжка. Держи дольше, чтобы прыгнуть выше.</p>
       <div class="twins"><button class="soft" id="backToFlag">К флагу</button><button class="soft" id="restart">Заново</button></div>
       <div class="twins">
         <button id="music" class="soft">Музыка <b aria-hidden="true">Вкл</b></button>

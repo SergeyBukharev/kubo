@@ -59,7 +59,7 @@ test('A late jump just before landing is buffered after using the air jump',()=>
 
 test('Coyote time gives a normal takeoff without spending the extra jump',()=>{
   const p=createPlayer(levels[0])
-  Object.assign(p,{x:4.68,vx:7})
+  Object.assign(p,{x:4.88,vx:7})
   tick(p,{x:1,z:0})
   assert.ok(!p.grounded)
   tick(p,jump)

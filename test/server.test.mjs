@@ -250,6 +250,23 @@ test('three rapid rabbit taps are all simulated before the final acknowledgement
   assert.ok(state.airJumpUsed && state.thirdJumpUsed && !state.grounded && state.vy > 0);
 });
 
+test('server distinguishes an impulse from the physical state of the jump button', async t => {
+  const url=await serve(t);
+  const tap=await connect(url),hold=await connect(url);
+  for (const c of [tap,hold]) {
+    const down=c===hold;
+    c.send({type:'input',x:0,z:0,seq:1,jump:true,jumpDown:down});
+    c.send({type:'input',x:0,z:0,seq:2,jump:false,jumpDown:down});
+  }
+  const frame=await receive(hold.ws,p=>p.players.every(player=>player.ack>=2&&player.state.elapsed>.23));
+  const state=c=>frame.players.find(player=>player.id===c.first.id).state;
+  assert.ok(state(tap).y<1.1&&state(hold).y>1.5);
+  assert.ok(!state(hold).airJumpUsed);
+  hold.send({type:'input',x:0,z:0,seq:3,jumpDown:1});
+  const bad=await receive(hold.ws,p=>p.type==='error'||p.players.some(player=>player.ack===3));
+  assert.equal(bad.type,'error');
+});
+
 test('ability input must be a boolean', async t => {
   const url = await serve(t);
   for (const ability of [1, 'true', null]) {

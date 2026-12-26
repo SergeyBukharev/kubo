@@ -6,7 +6,7 @@ import { resetParkour } from '../public/parkour.js';
 
 const CAPACITY = 8;
 const SKINS = new Set(['cat', 'human', 'rabbit', 'spider']);
-const idle = seq => ({ x: 0, z: 0, jump: false, held: false, presses: 0, seq,
+const idle = seq => ({ x: 0, z: 0, jump: false, jumpDown: false, held: false, presses: 0, seq,
   ability: false, web: false, webDown: false, pressAim: null, aim: 0 });
 
 function canUpgrade(req) {
@@ -69,10 +69,10 @@ function control(ws, member, level, data) {
     else respawn(player.state, level);
     return;
   }
-  const { x, z, jump = false, web = false, ability = false, aim = player.state.yaw, seq = input.seq } = data;
+  const { x, z, jump = false, jumpDown = true, web = false, ability = false, aim = player.state.yaw, seq = input.seq } = data;
   if (data.type !== 'input' || !Number.isFinite(x) || !Number.isFinite(z) ||
       typeof ability !== 'boolean' || typeof web !== 'boolean' || !Number.isFinite(aim) ||
-      typeof jump !== 'boolean' || !Number.isSafeInteger(seq) || seq < 0) {
+      typeof jump !== 'boolean' || typeof jumpDown !== 'boolean' || !Number.isSafeInteger(seq) || seq < 0) {
     return reject(ws, 'Некорректная команда.');
   }
   input.seq = seq;
@@ -81,6 +81,8 @@ function control(ws, member, level, data) {
   input.z = Math.max(-1, Math.min(1, z));
   // Preserve both presses if a double tap arrives between physics steps.
   input.ability = ability;
+  // Legacy clients only send jump impulses, which use the original full arc.
+  input.jumpDown = jumpDown;
   if (jump && !input.held) input.presses = Math.min(player.skin === 'rabbit' ? 3 : 2, input.presses + 1);
   input.held = jump;
   // Remember the original aim even if a short tap ends before the next tick.
@@ -194,7 +196,7 @@ export function attachRooms(http, getLevel, verify) {
           const { player, input } = member;
           if (now - member.lastInput > 1000) {
             input.x = input.z = 0;
-            input.webDown = input.ability = false;
+            input.webDown = input.ability = input.jumpDown = false;
           }
           // A release tick separates two queued impulses for the shared physics.
           input.jump = input.presses > 0 && !player.state.jumpHeld;

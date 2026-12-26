@@ -1,3 +1,5 @@
+import {updateJump,launch,cutJump} from './jump.js'
+
 // Training blocks are solid from the floor to their top. The same fixed
 // step runs on the server, in prediction and in the offline build.
 const RADIUS=.4, HEIGHT=1.75
@@ -73,6 +75,7 @@ export function moveInTraining(p,level,dt,x,z,gravity){
   p.grounded=p.ground>=0 && p.vy<=0
   if(p.grounded){
     p.vy=0
+    p.cuttable=false
     p.airJumpUsed=false
     resetParkour(p)
   }else{
@@ -89,12 +92,9 @@ export function stepParkour(p,input,level,dt,gravity,jump){
   const length=Math.max(1,Math.hypot(x,z))
   x/=length
   z/=length
-  const press=input.jump&&!p.jumpHeld
-  p.jumpHeld=!!input.jump
+  const press=updateJump(p,input,dt)
   if(x||z||press)p.started=true
   if(p.started)p.elapsed+=dt
-  p.buffer=press ? .145 : Math.max(0,p.buffer-dt)
-  p.grace=p.grounded ? .115 : Math.max(0,p.grace-dt)
   p.wallLock=Math.max(0,p.wallLock-dt)
   const wall=!p.grounded&&!p.wallLock&&wallNear(p,x,z,level)
   if(p.buffer>0 && (p.wallRun||wall&&!p.grace)){
@@ -103,11 +103,10 @@ export function stepParkour(p,input,level,dt,gravity,jump){
     const nx=p.wallRun?p.wallX:wall.nx,nz=p.wallRun?p.wallZ:wall.nz
     p.vx=nx?9*nx:p.vx*.78
     p.vz=nz?9*nz:p.vz*.78
-    p.vy=jump+1.2
+    launch(p,jump+1.2)
     p.airJumpUsed=false
     resetParkour(p)
     p.wallLock=.26
-    p.buffer=p.grace=0
   }else if(wall && !p.buffer){
     p.wallRun=true
     p.wallX=wall.nx
@@ -127,11 +126,11 @@ export function stepParkour(p,input,level,dt,gravity,jump){
     p.vz+=dz*scale
     if(p.buffer>0 && (p.grace>0||!p.airJumpUsed)){
       p.airJumpUsed=p.grace<=0
-      p.vy=p.airJumpUsed?Math.max(jump,p.vy+1):jump
-      p.buffer=p.grace=0
+      launch(p,p.airJumpUsed?Math.max(jump,p.vy+1):jump)
     }
   }
   if(x||z)p.yaw=Math.atan2(p.wallX?0:-x,p.wallZ?0:-z)
+  cutJump(p,input)
   p.vy-=gravity*dt
   if(p.wallRun)p.vy=Math.max(-.55,p.vy)
   moveInTraining(p,level,dt,x,z,gravity)

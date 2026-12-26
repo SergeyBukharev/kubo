@@ -57,7 +57,7 @@ function displaySkin(){
   const power=skin==='cat'||skin==='human',rabbit=skin==='rabbit'
   $('ability').hidden=$('abilityKey').hidden=$('powerHint').hidden=!power
   $('jumpLabel').textContent=rabbit?'Прыжок ×3':'Прыжок ×2'
-  $('leap').setAttribute('aria-label',rabbit?'Тройной прыжок':'Двойной прыжок')
+  $('leap').setAttribute('aria-label',(rabbit?'Тройной':'Двойной')+' прыжок. Удерживайте для высокого прыжка')
   $('leap').lastElementChild.lastElementChild.hidden=!rabbit
   if(power){
     const cat=skin==='cat'
@@ -452,11 +452,13 @@ function render(now){
     residue+=dt
     const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused,residue>=TICK&&!waitFor&&!me.paused)
     const changed=previous.x!==input.x||previous.z!==input.z
-    if(!standalone&&!waitFor&&!panel.open&&(input.jump||previous.ability!==input.ability||previous.web!==input.web||previous.point!==input.point||now-lastSent>49||changed&&now-lastSent>=12)){
+    const action=input.jump||previous.jumpDown!==input.jumpDown||previous.ability!==input.ability||
+      previous.web!==input.web||previous.point!==input.point
+    if(!standalone&&!waitFor&&!panel.open&&(action||now-lastSent>49||changed&&now-lastSent>=12)){
       lastSent=now
       const seq=++sequence
       send({type:'input',...input,seq})
-      // Jump is an edge, even when two presses arrive between animation frames.
+      // End only the impulse. jumpDown survives until keyup or pointer release.
       if(input.jump)send({type:'input',...input,jump:false,seq:++sequence})
       pending.push({input,at:now,seq})
       if(pending.length>20)pending.shift()
@@ -471,7 +473,7 @@ function render(now){
       stepPlayer(me,{...input,jump:!!expect},level,TICK,skin)
       if(me.airJumpUsed&&!used||me.thirdJumpUsed&&!third){scene.boost(me);sound('jump')}
       else if(me.vy>13&&vy<=0)sound('spring')
-      else if(me.vy>9&&vy<=0)sound('jump')
+      else if(me.vy>5&&vy<=0&&me.webTarget<0)sound('jump')
       else if(!grounded&&me.grounded&&vy < -4)sound('land')
       residue-=TICK
       expect=0
@@ -513,7 +515,7 @@ function stopInput(){
   if(standalone||!connected||waitFor)return
   // A hidden tab may never get its next animation frame.
   const seq=++sequence
-  previous={x:0,z:0,jump:false,web:false,ability:false}
+  previous={x:0,z:0,jump:false,jumpDown:false,web:false,ability:false}
   pending=[]
   expect=0
   send({type:'input',...previous,seq})
