@@ -35,7 +35,7 @@ function wallNear(p,x,z,{bounds,platforms}){
 
 // Resolve horizontal axes separately to slide along corners. At 60 Hz a
 // single step is shorter than the runner radius, even at wall speed.
-function move(p,level,dt,x,z,gravity){
+export function moveInTraining(p,level,dt,x,z,gravity){
   const {minX,maxX,minZ,maxZ,height}=level.bounds
   const nextY=Math.min(height-HEIGHT,p.y+p.vy*dt)
   if(nextY===height-HEIGHT)p.vy=0
@@ -134,5 +134,5 @@ export function stepParkour(p,input,level,dt,gravity,jump){
   if(x||z)p.yaw=Math.atan2(p.wallX?0:-x,p.wallZ?0:-z)
   p.vy-=gravity*dt
   if(p.wallRun)p.vy=Math.max(-.55,p.vy)
-  move(p,level,dt,x,z,gravity)
+  moveInTraining(p,level,dt,x,z,gravity)
 }

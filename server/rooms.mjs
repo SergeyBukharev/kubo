@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import { TICK, clearWeb, createPlayer, resetPlayer, respawn, sameWebPoint, stepPlayer } from '../public/physics.js';
 import { playableLevel } from '../public/levels.js';
+import { resetParkour } from '../public/parkour.js';
 
 const CAPACITY = 8;
 const SKINS = new Set(['cat', 'human', 'rabbit', 'spider']);
@@ -43,10 +44,14 @@ function addPlayer(ws, room, skin, online) {
 function control(ws, member, level, data) {
   const { player, input } = member;
   if (data.type === 'skin') {
-    if (level.training) return;
-    if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
+    if (level.training) {
+      if (!['dash','spider'].includes(data.skin) || data.skin===player.skin) return;
+      member.input = idle(input.seq);
+      resetParkour(player.state);
+      clearWeb(player.state);
+    } else if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
     player.skin = data.skin;
-    if (player.skin !== 'spider') {
+    if (!level.training && player.skin !== 'spider') {
       input.webDown = false;
       input.pressAim = null;
       clearWeb(player.state);
@@ -159,7 +164,7 @@ export function attachRooms(http, getLevel, verify) {
       if (room.members.size >= CAPACITY) return reject(ws, 'В комнате уже 8 игроков.');
       clearTimeout(deadline);
       online++;
-      member = addPlayer(ws, room, level.training ? 'dash' : skin, online);
+      member = addPlayer(ws, room, level.training && skin !== 'spider' ? 'dash' : skin, online);
     });
   }
 

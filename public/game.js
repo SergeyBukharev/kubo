@@ -1,6 +1,7 @@
 import {levels,playableLevel} from './levels.js'
 import {training} from './training.js'
-import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearWeb} from './physics.js'
+import {TICK,stepPlayer,hasCoin,createPlayer,respawn,resetPlayer,clearWeb,webRange} from './physics.js'
+import {resetParkour} from './parkour.js'
 import {initData,setupTelegram,telegram,levelLink,shareLink,launch,haptic,standalone} from './telegram.js'
 import {decodeMap} from './portable.js'
 import {newRoom} from './course-links.js'
@@ -36,11 +37,16 @@ let lastDraw=0
 const offset={x:0,y:0,z:0}
 const localGet=k=>{try{return localStorage.getItem('kubo.'+k)}catch{return null}}
 const localSet=(k,v)=>{try{localStorage.setItem('kubo.'+k,v)}catch{}}
-const choices=[...document.querySelectorAll('[data-skin]')]
+const choices=[...document.querySelectorAll('[data-skin]')].filter(option=>{
+  const id=option.dataset.skin
+  option.hidden=practice?!['dash','spider'].includes(id):id==='dash'
+  return !option.hidden
+})
 const user=telegram?.initDataUnsafe?.user
-let skin=localGet('skin')||'cat'
-if(!choices.some(option=>option.dataset.skin===skin))skin='cat'
-if(practice)skin='dash'
+const skinKey=practice?'training.skin':'skin'
+let skin=localGet(skinKey)
+if(!choices.some(option=>option.dataset.skin===skin))skin=choices[0].dataset.skin
+if(practice&&query.get('skin')==='spider')skin='spider'
 let photo=''
 try{
   const url=new URL(user?.photo_url)
@@ -57,6 +63,15 @@ function displaySkin(){
     img.src=(!practice&&photo)||(standalone?'./':'/')+skin+'.png'
   }
   for(const option of choices)option.setAttribute('aria-pressed',option.dataset.skin===skin)
+  if(practice){
+    const spider=skin==='spider'
+    const range=webRange(training)+' м'
+    $('drillHelp').hidden=spider
+    $('drillHint').querySelector('use').setAttribute('href',spider?'#webIcon':'#jump')
+    $('drillHint').querySelector('span').textContent=spider?'Целься в стену или платформу · '+range:'Беги вперёд и прыгни у стены слева'
+    $('profile').title=(spider?'Паук':'Дэш')+' · Сменить персонажа'
+    $('profile').setAttribute('aria-label',$('profile').title)
+  }
 }
 displaySkin()
 const two=n=>String(n).padStart(2,'0')
@@ -122,9 +137,7 @@ $('continue').onclick=close
 $('menu').onclick=menu
 $('profile').onclick=$('changeSkin').onclick=()=>{
   if(practice){
-    $('nickname').textContent='Дэш'
-    $('personal').textContent='Персонаж тестовой комнаты'
-    show('skins','Приёмы паркура')
+    show('skins','Персонаж для тренировки')
     return
   }
   const best=Number(localGet(recordKey))
@@ -133,9 +146,14 @@ $('profile').onclick=$('changeSkin').onclick=()=>{
   show('skins','Персонаж')
 }
 for(const option of choices)option.onclick=()=>{
-  if(practice)return
+  if(option.dataset.skin===skin)return
   skin=option.dataset.skin
-  localSet('skin',skin)
+  localSet(skinKey,skin)
+  if(practice&&query.has('skin')){
+    const url=new URL(location.href)
+    url.searchParams.delete('skin')
+    history.replaceState(history.state,'',url)
+  }
   displaySkin()
   if(connected)send({type:'skin',skin})
   haptic()
@@ -153,12 +171,14 @@ $('recenter').onclick=e=>{if(e.pointerType!=='touch')recenter()}
 $('remix').href='./editor.html?level='+encodeURIComponent(levelId)+mapHash
 if(practice){
   document.body.classList.add('training')
-  $('raceStats').hidden=$('remix').hidden=$('choices').hidden=true
-  $('drillStats').hidden=$('drillHelp').hidden=false
+  $('raceStats').hidden=$('remix').hidden=true
+  $('drillStats').hidden=false
   $('backToFlag').textContent='На старт'
-  $('changeSkin').textContent='Приёмы'
-  $('profile').title='Дэш · Приёмы паркура'
-  $('profile').setAttribute('aria-label',$('profile').title)
+  $('changeSkin').textContent='Персонаж'
+  const range=webRange(training)+' м'
+  $('choices').querySelector('[data-skin=spider]').dataset.ability='Паутина · '+range
+  $('webHint').firstElementChild.textContent='Щёлкни по стене или платформе в пределах '+range+'. Поворачивай камеру правой кнопкой мыши.'
+  $('webHint').lastElementChild.textContent='Коснись стены или платформы в пределах '+range+'. Для точного выстрела потяни кнопку паутины и отпусти.'
   $('options').querySelector('p').textContent='Тренировка приостановлена.'
 }
 if(testing){
@@ -214,7 +234,7 @@ function courseMenu(){
   const gym=document.createElement('a')
   gym.href='./?level=4'
   gym.id='trainingRoom'
-  gym.innerHTML='<img src="./dash.png" width="41" height="41" alt=""><span>'+training.name+'<small>Паркур · Бег по стенам</small></span>'
+  gym.innerHTML='<img src="./dash.png" width="41" height="41" alt=""><span>'+training.name+'<small>Дэш и Паук · Паркур и паутина</small></span>'
   if(practice)gym.setAttribute('aria-current','page')
   $('list').append(gym)
   show('courses','Выбери трассу')
@@ -294,7 +314,10 @@ function send(obj){
     if(obj.type==='pause')me.paused=obj.paused
     if(obj.type==='skin'||obj.paused){
       clearWeb(me)
-      if(obj.type==='skin')localSnapshot()
+      if(obj.type==='skin'){
+        if(practice)resetParkour(me)
+        localSnapshot()
+      }
     }
     return
   }
@@ -400,11 +423,11 @@ function speed(p){
 }
 function drillHud(p){
   const value=speed(p)
-  const action=p.wallRun?'По стене':!p.grounded?'В воздухе':!p.started?'На старте':value==='0,0'?'На месте':'Бег'
+  const action=p.webTarget>=0?'Паутина':p.wallRun?'По стене':!p.grounded?'В воздухе':!p.started?'На старте':value==='0,0'?'На месте':'Бег'
   if($('speed').textContent!==value)$('speed').textContent=value
   if($('technique').textContent!==action){
     $('technique').textContent=action
-    $('drillStats').classList.toggle('running',p.wallRun)
+    $('drillStats').classList.toggle('running',p.wallRun||p.webTarget>=0)
     if(p.wallRun)haptic()
   }
   if($('drillHint').hidden!==p.started)$('drillHint').hidden=p.started

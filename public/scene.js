@@ -2,7 +2,7 @@ import * as T from 'three'
 import {createRunner,runnerColors} from './runner.js'
 import {buildWorld} from './world.js'
 import {buildTrainingWorld} from './training-world.js'
-import {above,selectAnchor} from './physics.js'
+import {above,selectAnchor,webRange} from './physics.js'
 import {createWebPicker} from './web-pick.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
@@ -59,7 +59,8 @@ export function createScene(canvas,level,preview=null){
   function suggest(){
     const pad=viewer&&level.platforms[selectAnchor(viewer,level,yaw)]
     if(pad){
-      const pos=screenPoint(pad)
+      // Aim at the painted face, not the roof edge behind the mobile HUD.
+      const pos=screenPoint(pad.type==='wall'?{...pad,y:pad.y*.5}:pad)
       if(temp.z<1&&temp.z> -1&&Math.abs(temp.x)<.96&&Math.abs(temp.y)<.92)return pos
     }
     return {x:canvas.clientWidth/2,y:canvas.clientHeight*.46}
@@ -243,7 +244,7 @@ export function createScene(canvas,level,preview=null){
     particles(dt)
     shockwave.render(scene,camera)
   }
-  return {draw,update,burst,boost,aim,suggest,miss,get yaw(){return yaw},
+  return {draw,update,burst,boost,aim,suggest,miss,webRange:webRange(level),get yaw(){return yaw},
     shockwave:shockwave.trigger,get waving(){return shockwave.active},
     orbit(x,y){yaw-=x;tilt=T.MathUtils.clamp(tilt-y*.65,-.24,.79)},
     reset(angle=0){yaw=angle;tilt=0}}

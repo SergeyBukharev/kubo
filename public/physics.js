@@ -1,4 +1,4 @@
-import {resetParkour,stepParkour} from './parkour.js'
+import {moveInTraining,resetParkour,stepParkour} from './parkour.js'
 
 export const TICK = 1/60
 export const SPEED = 7
@@ -7,6 +7,7 @@ const JUMP = 10.3
 const SPRING = 16
 const FOOT_RADIUS = .20
 export const WEB_RANGE = 14
+export const webRange = level => level.training ? 28 : WEB_RANGE
 export const WEB_DROP = 2.65
 const WEB_SPEED = 13
 
@@ -68,14 +69,36 @@ function validPoint(point) {
     Number.isFinite(point.y) && Number.isFinite(point.z)
 }
 
+// The camera can see over obstacles that would trap the runner. Clip the
+// shot from chest height against each intervening solid's XZ footprint.
+function blockedInTraining(p,level,target,point) {
+  const dx=point.x-p.x || 1e-9, dz=point.z-p.z || 1e-9
+  const y=p.y+1.1, dy=point.y-y
+  for(const b of level.platforms) {
+    if(b===target || b===level.platforms[p.ground] || b.y<=Math.min(y,point.y))continue
+    const x1=(b.x-b.w/2-p.x)/dx, x2=(b.x+b.w/2-p.x)/dx
+    const z1=(b.z-b.d/2-p.z)/dz, z2=(b.z+b.d/2-p.z)/dz
+    const near=Math.max(0,Math.min(x1,x2),Math.min(z1,z2))
+    const far=Math.min(1,Math.max(x1,x2),Math.max(z1,z2))
+    if(near<far && y+dy*(dy<0?far:near)<b.y-.01)return true
+  }
+  return false
+}
+
 // The client raycasts the visible island mesh. Keep the server independent of
 // Three.js by checking its physical bounds, crystal and range in world space.
 export function canAttach(p,level,point) {
   if(!validPoint(point) || point.i===p.ground) return false
   const b=level.platforms[point.i]
   if(!b || !above(point.x,point.z,b,.01)) return false
-  if(Math.hypot(point.x-p.x,point.y-p.y,point.z-p.z)>WEB_RANGE) return false
+  if(Math.hypot(point.x-p.x,point.y-p.y,point.z-p.z)>webRange(level)) return false
   const h=point.y-b.y
+  if(level.training) {
+    // Only the top or a vertical face of a solid can hold the thread.
+    if(b.type==='floor'||point.y<-.01||h>.01) return false
+    if(h<-.01 && Math.abs(point.x-b.x)<b.w/2-.01 && Math.abs(point.z-b.z)<b.d/2-.01)return false
+    return !blockedInTraining(p,level,b,point)
+  }
   if(b.type==='ghost') {
     if(h>=-.31 && h<=.01) return true
     const radius=Math.min(.52,Math.min(b.w,b.d)*.16)
@@ -99,7 +122,9 @@ function copyWebPoint(point) {
 function castWeb(p,level,aim) {
   if(p.webLast!==undefined)return canAttach(p,level,p.webLast) ? p.webLast : null
   const i=selectAnchor(p,level,aim)
-  return i<0 ? null : {i,...webPoint(level.platforms[i])}
+  if(i<0)return null
+  const block=level.platforms[i]
+  return level.training ? {i,x:block.x,y:block.y,z:block.z} : {i,...webPoint(block)}
 }
 
 // Score platforms inside the camera's forward cone. A small turn can pick a
@@ -109,13 +134,13 @@ export function selectAnchor(p,level,aim=p.yaw) {
   let target=-1, best=Infinity
   for(let i=0;i<level.platforms.length;i++) {
     const b=level.platforms[i]
-    if(i===p.ground || above(p.x,p.z,b)) continue
+    if(i===p.ground || b.type==='floor' || above(p.x,p.z,b)) continue
     const dx=b.x-p.x, dz=b.z-p.z
     const distance=Math.hypot(dx,dz)
     const facing=(dx*fx+dz*fz)/distance
-    if(facing<.55 || Math.hypot(distance,b.y-p.y)>WEB_RANGE) continue
+    if(facing<.55 || Math.hypot(distance,b.y-p.y)>webRange(level)) continue
     const score=distance*(1+3*(1-facing))+.1*Math.abs(b.y-p.y)
-    if(score<best) {
+    if(score<best && !(level.training && blockedInTraining(p,level,b,b))) {
       target=i
       best=score
     }
@@ -146,7 +171,13 @@ function pullWeb(p,block,cast,dt) {
 // Coyote time and a short jump buffer keep button timing forgiving on touchscreens.
 export function stepPlayer(p, input, level, dt, skin='cat') {
   if (p.finished || p.paused) return
-  if (level.training) return stepParkour(p,input,level,dt,GRAVITY,JUMP)
+  if (level.training) {
+    if (skin!=='spider') {
+      if (p.webHeld || p.webGlide) clearWeb(p)
+      return stepParkour(p,input,level,dt,GRAVITY,JUMP)
+    }
+    resetParkour(p)
+  }
   const x = Number.isFinite(input.x) ? input.x : 0
   const z = Number.isFinite(input.z) ? input.z : 0
   const length = Math.hypot(x,z)
@@ -203,6 +234,16 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     p.grace=0
     pullWeb(p,platforms[p.webTarget],cast,dt)
   } else p.vy-=GRAVITY*dt
+  if(level.training) {
+    // Reuse the spider's full flight controls with the hall's solid walls.
+    moveInTraining(p,level,dt,x,z,GRAVITY)
+    if(p.grounded){
+      p.webTarget=-1
+      p.webPoint=null
+      p.webGlide=false
+    }
+    return
+  }
   p.x+=p.vx*dt
   p.z+=p.vz*dt
   p.y+=p.vy*dt

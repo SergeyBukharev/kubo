@@ -1,4 +1,3 @@
-import {WEB_RANGE} from './physics.js'
 import {haptic} from './telegram.js'
 
 // A shot saves one world point. Moving the cursor only aims the next shot.
@@ -18,7 +17,7 @@ export function webAim(scene,canvas,button){
     const status=hit?.valid?'ready':hit?'blocked':'empty'
     const px=assist&&hit?.valid?hit.x:x,py=assist&&hit?.valid?hit.y:y
     const note=hit?.valid ? hit.distance.toFixed(1).replace('.',',')+' м'
-      :hit?.distance>WEB_RANGE?'Далеко':drag?'Нет цели':''
+      :hit?.distance>scene.webRange?'Далеко':drag?'Нет цели':''
     mark.style.transform='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0)'
     mark.dataset.state=status
     mark.classList.toggle('below',py<70)
