@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#75ccff">
   <title>Kubo — 3D-паркур на парящих островах</title>
-  <meta name="description" content="Пройди пять уровней от зелёных островов до звёздной орбиты. Собирай кольца, строй свои трассы и делись ими с друзьями.">
+  <meta name="description" content="Прыгай по островам, оставляй следы в снегу и обустрой комнату кота. Шесть уровней, конструктор и забеги с друзьями.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://buharev.site/kubo/">
   <meta property="og:type" content="website">
@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="Kubo">
   <meta property="og:url" content="https://buharev.site/kubo/">
   <meta property="og:title" content="Kubo — 3D-паркур на парящих островах">
-  <meta property="og:description" content="Пройди пять уровней от зелёных островов до звёздной орбиты. Собирай кольца, строй свои трассы и делись ими с друзьями.">
+  <meta property="og:description" content="Прыгай по островам, оставляй следы в снегу и обустрой комнату кота. Шесть уровней, конструктор и забеги с друзьями.">
   <meta property="og:image" content="https://buharev.site/kubo/kubo-v3.jpg">
   <meta property="og:image:secure_url" content="https://buharev.site/kubo/kubo-v3.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -22,7 +22,7 @@
   <meta property="og:image:alt" content="Kubo. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Kubo — 3D-паркур на парящих островах">
-  <meta name="twitter:description" content="Пройди пять уровней от зелёных островов до звёздной орбиты. Собирай кольца, строй свои трассы и делись ими с друзьями.">
+  <meta name="twitter:description" content="Прыгай по островам, оставляй следы в снегу и обустрой комнату кота. Шесть уровней, конструктор и забеги с друзьями.">
   <meta name="twitter:image" content="https://buharev.site/kubo/kubo-x-v3.jpg">
   <meta name="twitter:image:alt" content="Kubo. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=3">
@@ -408,17 +408,19 @@ body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.tou
 .mapTrail path{stroke-width:6;stroke-dasharray:2 15;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .tallTrail{display:none}
 #list a{
-  --diameter:clamp(76px,min(18vw,38vh),262px);
-  --diameter:clamp(76px,min(18.8cqw,46cqh),262px);
+  --diameter:clamp(76px,min(15.7vw,38vh),262px);
+  --diameter:clamp(76px,min(15.8cqw,45cqh),262px);
   position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;
   display:block;padding:0;width:var(--diameter);aspect-ratio:80/56;
   color:#fff9e3;-webkit-user-drag:none;transition:transform .16s ease-out,filter .16s;
 }
-#list a:nth-child(1){--x:11%;--y:61%}
-#list a:nth-child(2){--x:30.6%;--y:29.2%}
-#list a:nth-child(3){--x:50%;--y:60.4%}
-#list a:nth-child(4){--x:69.4%;--y:29.2%}
-#list a:nth-child(5){--x:89%;--y:61%}
+#list a:nth-child(1){--x:9.4%;--y:61%}
+#list a:nth-child(2){--x:25.6%;--y:29.2%}
+#list a:nth-child(3){--x:41.8%;--y:61%}
+#list a:nth-child(4){--x:58%;--y:29.2%}
+#list a:nth-child(5){--x:74.2%;--y:61%}
+#list a:nth-child(6){--x:90.6%;--y:29.2%}
+#focusRoom .mapIsland{background:url(./room-island.svg) center/100% 100% no-repeat}
 .mapIsland{display:block;position:relative;width:100%;height:100%;background:url(./map-islands.svg) var(--tile) center / 500% 100% no-repeat;filter:drop-shadow(0 8px 0 #31183536)}
 .mapIsland b{
   position:absolute;left:50%;top:74%;translate:-50% -50%;display:grid;place-items:center;
@@ -461,12 +463,13 @@ body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.tou
   .mapTrail .tallTrail{display:block}
   .mapTrail path{stroke-width:5;stroke-dasharray:1 12}
   #courses{grid-template-rows:minmax(348px,1fr) auto}
-  #list a{--diameter:min(39vw,17vh);--diameter:min(42cqw,21cqh,230px)}
-  #list a:nth-child(1){--x:27.6%;--y:83.8%}
-  #list a:nth-child(2){--x:72.4%;--y:65.6%}
-  #list a:nth-child(3){--x:27.6%;--y:47.4%}
-  #list a:nth-child(4){--x:72.4%;--y:29.2%}
-  #list a:nth-child(5){--x:27.6%;--y:11%}
+  #list a{--diameter:min(39vw,17vh);--diameter:min(39cqw,17cqh,210px)}
+  #list a:nth-child(1){--x:27.6%;--y:86%}
+  #list a:nth-child(2){--x:72.4%;--y:70.8%}
+  #list a:nth-child(3){--x:27.6%;--y:55.6%}
+  #list a:nth-child(4){--x:72.4%;--y:40.4%}
+  #list a:nth-child(5){--x:27.6%;--y:25.2%}
+  #list a:nth-child(6){--x:72.4%;--y:10%}
 }
 @media(max-width:660px),(max-height:500px){
   #panel.mapOpen{padding:max(10px,var(--safe-top)) max(12px,var(--safe-right)) max(14px,var(--safe-bottom)) max(12px,var(--safe-left))}
@@ -487,6 +490,8 @@ body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.tou
   .mapTrail path{stroke-width:4;stroke-dasharray:1 10}
   .mapCaption{top:101%}
   .mapCaption small{font-size:10px}
+  #list .done small{padding:2px 3px;font-size:clamp(8px,1.5vw,10px)}
+  .mapCaption strong{font-size:clamp(11px,2vw,15px)}
   #drillNext{top:calc(var(--top) + 56px);min-height:40px}
 }
 @media(max-width:355px){
@@ -695,7 +700,7 @@ body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.tou
   #library [data-play] { flex: none; }
 }
 </style>
-  <link rel="modulepreload" href="./chunk-XQHZK7MH.js"><link rel="modulepreload" href="./chunk-RACUHMEP.js"><link rel="modulepreload" href="./chunk-2KQT3CEK.js"><link rel="modulepreload" href="./chunk-ESS3VSMC.js">
+  <link rel="modulepreload" href="./chunk-XQHZK7MH.js"><link rel="modulepreload" href="./chunk-RMH5COI3.js"><link rel="modulepreload" href="./chunk-QLWS4VDY.js"><link rel="modulepreload" href="./chunk-GPNPNOEG.js"><link rel="modulepreload" href="./chunk-7L5CU2QA.js"><link rel="modulepreload" href="./chunk-SIAKPQZ7.js"><link rel="modulepreload" href="./chunk-5RG77FYV.js">
   <link rel="modulepreload" href="./game.js">
   <script type="module" src="./start.js"></script>
 </head>
@@ -824,8 +829,8 @@ body:not(.spider) #web,body:not(.spider) #webKey,body:not(.spider) #webHint,.tou
     <section id="courses" hidden>
       <div class="mapScene">
         <svg class="mapTrail" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
-          <path class="wideTrail" d="M110 305C214 305 181 146 306 146S390 302 500 302S575 146 694 146S805 305 890 305"/>
-          <path class="tallTrail" d="M276 419C276 367 724 389 724 328S276 299 276 237S724 210 724 146S276 121 276 55"/>
+          <path class="wideTrail" d="M94 305C187 305 174 146 256 146S337 305 418 305S499 146 580 146S660 305 742 305S823 146 906 146"/>
+          <path class="tallTrail" d="M276 430C276 390 724 396 724 354S276 325 276 278S724 248 724 202S276 172 276 126S724 98 724 50"/>
         </svg>
         <nav id="list" aria-label="Уровни"></nav>
       </div>

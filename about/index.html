@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#20194d">
+  <title>Kubo — 3D-паркур на парящих островах</title>
+  <meta name="description" content="Собирай кольца, беги по стенам и строй трассы для друзей. В комнате фокуса запускай таймер, зарабатывай котомани и обустраивай свой уголок.">
+  <link rel="canonical" href="https://buharev.site/kubo/about/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Kubo">
+  <meta property="og:url" content="https://buharev.site/kubo/about/">
+  <meta property="og:title" content="Kubo — 3D-паркур на парящих островах">
+  <meta property="og:description" content="Примерь реактивный ранец, оставь следы в снегу и обустрой комнату за котомани. Выбери один из шести уровней или построй свою трассу.">
+  <meta property="og:image" content="https://buharev.site/kubo/kubo-v3.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Кот в красном шарфе тянется за золотым кольцом на закате.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://buharev.site/kubo/kubo-x-v3.jpg">
+  <link rel="icon" sizes="48x48" href="../kubo-48.png?v=3" type="image/png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=3">
+  <link rel="preload" href="../vendor/fonts/nunito-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./about.css">
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="play" viewBox="0 0 16 16"><path d="M3 1h2v1h2v1h2v2h2v1h2v1h2v2h-2v1h-2v1H9v2H7v1H5v1H3z"/></symbol>
+    <symbol id="android" viewBox="0 0 24 24">
+      <path fill-rule="evenodd" d="M5 2h2v2h2v1h6V4h2V2h2v2h-2v2h2v2h1v3H4V8h1V6h2V4H5zm2 5v2h2V7zm8 0v2h2V7zM4 12h16v7h-2v3h-3v-3H9v3H6v-3H4zm-3 0h2v6H1zm20 0h2v6h-2z"/>
+    </symbol>
+    <symbol id="build" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></symbol>
+  </svg>
+  <header id="top">
+    <nav aria-label="Об игре">
+      <svg class="pad" aria-hidden="true" viewBox="0 0 28 18" shape-rendering="crispEdges">
+        <path fill="#4e275e" d="M4 1h7v1h6V1h7v2h2v3h1v4h1v6h-1v2h-6v-1h-2v-2h-2v-1h-6v1H9v2H7v1H1v-2H0v-6h1V6h1V3h2z"/>
+        <path fill="#ce9cc1" d="M4 1h7v1h6V1h7v2h1v3h1v4h1v5h-1v1h-5v-1h-2v-2h-2v-1h-6v1H9v2H7v1H2v-1H1v-5h1V6h1V3h1z"/>
+        <path fill="#fff3ce" d="M5 0h6v1h6V0h6v1h1v2h1v3h1v4h1v3h-1v1h-5v-1h-2v-2h-2v-1h-6v1H9v2H7v1H2v-1H1v-3h1V6h1V3h1V1h1z"/>
+        <path fill="#372654" d="M7 3h2v2h2v2H9v2H7V7H5V5h2z"/>
+        <path fill="#e8485d" d="M20 3h3v3h-3z"/><path fill="#01858e" d="M17 6h3v3h-3z"/>
+      </svg>
+      <a href="#worlds">Уровни</a>
+      <a href="#heroes">Герои</a>
+      <a href="#editor">Конструктор</a>
+      <a class="download" aria-label="Скачать APK для Android" href="https://github.com/SergeyBukharev/kubo/releases/download/v1.0.0-beta.18/Kubo.apk">
+        <svg aria-hidden="true"><use href="#android"/></svg><span>Скачать </span>APK
+      </a>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="art">
+        <img src="../kubo-v3.jpg" alt="Кот в красном шарфе прыгает за кольцом над парящими островами" width="1200" height="630" fetchpriority="high">
+        <i class="spark" aria-hidden="true"></i><i class="spark" aria-hidden="true"></i><i class="spark" aria-hidden="true"></i>
+      </div>
+      <div class="intro">
+        <h1><span class="sr">Kubo — </span>3D-паркур на парящих островах</h1>
+        <div class="actions">
+          <a class="button primary" href="../"><svg aria-hidden="true"><use href="#play"/></svg>Играть</a>
+          <a class="button" href="../?view=map"><img src="../island.svg" width="30" height="30" alt="">Карта уровней</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="worlds" aria-labelledby="worlds-title">
+      <h2 id="worlds-title">Шесть уровней</h2>
+      <fieldset class="islands">
+        <legend class="sr">Выбери уровень для предпросмотра</legend>
+        <input class="sr" type="radio" name="world" id="world1">
+        <label for="world1"><span class="sr">Уровень </span><b>1</b><span class="sr">. Зелёные острова</span></label>
+        <input class="sr" type="radio" name="world" id="world2">
+        <label for="world2"><span class="sr">Уровень </span><b>2</b><span class="sr">. Снежные горы</span></label>
+        <input class="sr" type="radio" name="world" id="world3">
+        <label for="world3"><span class="sr">Уровень </span><b>3</b><span class="sr">. Каньон</span></label>
+        <input class="sr" type="radio" name="world" id="world4">
+        <label for="world4"><span class="sr">Уровень </span><b>4</b><span class="sr">. Зал для паркура</span></label>
+        <input class="sr" type="radio" name="world" id="world5">
+        <label for="world5"><span class="sr">Уровень </span><b>5</b><span class="sr">. Звёздная орбита</span></label>
+        <input class="sr" type="radio" name="world" id="world6" checked>
+        <label for="world6"><span class="sr">Уровень </span><b>6</b><span class="sr">. Комната кота</span></label>
+
+        <article>
+          <img src="./game.png" alt="Кот на старте первой трассы" loading="lazy" width="1440" height="810">
+          <div>
+            <small>Уровень 1</small><h3>Зелёные острова</h3>
+            <p>Прыгай с острова на остров и собирай золотые кольца. На пружине взлетишь так высоко, что увидишь финиш над облаками.</p>
+            <a class="button primary" href="../?level=1"><svg aria-hidden="true"><use href="#play"/></svg>На старт</a>
+          </div>
+        </article>
+        <article>
+          <img src="./snow.png" alt="Следы на заснеженном острове перед котом" loading="lazy" width="1280" height="720">
+          <div>
+            <small>Уровень 2</small><h3>Снежные горы</h3>
+            <p>Разгонись на льду и приземлись в мягкий снег. Оглянись по пути к финишу, пока снегопад не замёл твои следы.</p>
+            <a class="button primary" href="../?level=2"><svg aria-hidden="true"><use href="#play"/></svg>В горы</a>
+          </div>
+        </article>
+        <article>
+          <img src="./canyon.png" alt="Прыжки над каньоном" loading="lazy" width="1440" height="810">
+          <div>
+            <small>Уровень 3</small><h3>Каньон</h3>
+            <p>Две пружины, десять колец и крутые повороты. Прибереги второй прыжок, чтобы сменить направление в воздухе.</p>
+            <a class="button primary" href="../?level=3"><svg aria-hidden="true"><use href="#play"/></svg>В каньон</a>
+          </div>
+        </article>
+        <article>
+          <img src="./training.png" alt="Дэш на дорожке для бега по стенам" loading="lazy" width="1440" height="810">
+          <div>
+            <small>Уровень 4</small><h3>Зал для паркура</h3>
+            <p>Доберись до золотого флага по стенам за Дэша или раскачайся на паутине за Паука. Внизу сплошной пол, так что пробуй любые трюки.</p>
+            <a class="button primary" href="../?level=4"><svg aria-hidden="true"><use href="#play"/></svg>В зал</a>
+          </div>
+        </article>
+        <article>
+          <img src="./orbit.png" alt="Кольцевая трасса в космосе" loading="lazy" width="1440" height="810">
+          <div>
+            <small>Уровень 5</small><h3>Звёздная орбита</h3>
+            <p>Пробеги по крошечной планете через три арки. За финишем начинается новый круг и ещё один шанс побить свой рекорд.</p>
+            <a class="button primary" href="../?level=5"><svg aria-hidden="true"><use href="#play"/></svg>На орбиту</a>
+          </div>
+        </article>
+        <article>
+          <img src="./room.png" alt="Комната кота с таймером фокуса" loading="lazy" width="1440" height="810">
+          <div>
+            <small>Уровень 6</small><h3>Комната кота</h3>
+            <p>Запусти таймер и займись своим делом. Пять минут фокуса принесут 20 котомани. Хватит на мягкий ковёр и торшер для кота!</p>
+            <a class="button primary" href="../room.html"><svg aria-hidden="true"><use href="#play"/></svg>В комнату</a>
+          </div>
+        </article>
+      </fieldset>
+    </section>
+
+    <section id="heroes" aria-labelledby="heroes-title">
+      <h2 id="heroes-title">Выбери героя для орбиты</h2>
+      <div class="lineup">
+        <a href="../?level=5&amp;skin=cat"><img src="../cat.png" width="56" height="64" alt="" loading="lazy"><strong>Кот</strong>Замедляет время</a>
+        <a href="../?level=5&amp;skin=rabbit"><img src="../rabbit.png" width="56" height="64" alt="" loading="lazy"><strong>Кролик</strong>Прыгает трижды</a>
+        <a href="../?level=5&amp;skin=spider"><img src="../spider.png" width="56" height="64" alt="" loading="lazy"><strong>Паук</strong>Стреляет паутиной</a>
+        <a href="../?level=5&amp;skin=human"><img src="../human.png" width="56" height="64" alt="" loading="lazy"><strong>Человек</strong>Летит на планере</a>
+        <a href="../?level=5&amp;skin=dash"><img src="../dash.png" width="56" height="64" alt="" loading="lazy"><strong>Дэш</strong>Бежит по стенам</a>
+      </div>
+    </section>
+
+    <section id="editor" aria-labelledby="editor-title">
+      <img src="./editor.png" alt="Конструктор с островами, стрелками перемещения и палитрой препятствий" width="1440" height="810" loading="lazy">
+      <div>
+        <small>Конструктор</small><h2 id="editor-title">Собери свою трассу</h2>
+        <p>Расставь острова и пружины, добавь лазеры и проверь, где можно срезать путь. Сохрани трассу и отправь друзьям ссылку на старт.</p>
+        <a class="button primary" href="../editor.html"><svg aria-hidden="true"><use href="#build"/></svg>Открыть конструктор</a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="../">Играть в браузере</a>
+    <a href="#top">Наверх ↑</a>
+  </footer>
+</body>
+</html>

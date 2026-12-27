@@ -34,17 +34,19 @@
 .mapTrail path{stroke-width:6;stroke-dasharray:2 15;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .tallTrail{display:none}
 #list a{
-  --diameter:clamp(76px,min(18vw,38vh),262px);
-  --diameter:clamp(76px,min(18.8cqw,46cqh),262px);
+  --diameter:clamp(76px,min(15.7vw,38vh),262px);
+  --diameter:clamp(76px,min(15.8cqw,45cqh),262px);
   position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;
   display:block;padding:0;width:var(--diameter);aspect-ratio:80/56;
   color:#fff9e3;-webkit-user-drag:none;transition:transform .16s ease-out,filter .16s;
 }
-#list a:nth-child(1){--x:11%;--y:61%}
-#list a:nth-child(2){--x:30.6%;--y:29.2%}
-#list a:nth-child(3){--x:50%;--y:60.4%}
-#list a:nth-child(4){--x:69.4%;--y:29.2%}
-#list a:nth-child(5){--x:89%;--y:61%}
+#list a:nth-child(1){--x:9.4%;--y:61%}
+#list a:nth-child(2){--x:25.6%;--y:29.2%}
+#list a:nth-child(3){--x:41.8%;--y:61%}
+#list a:nth-child(4){--x:58%;--y:29.2%}
+#list a:nth-child(5){--x:74.2%;--y:61%}
+#list a:nth-child(6){--x:90.6%;--y:29.2%}
+#focusRoom .mapIsland{background:url(./room-island.svg) center/100% 100% no-repeat}
 .mapIsland{display:block;position:relative;width:100%;height:100%;background:url(./map-islands.svg) var(--tile) center / 500% 100% no-repeat;filter:drop-shadow(0 8px 0 #31183536)}
 .mapIsland b{
   position:absolute;left:50%;top:74%;translate:-50% -50%;display:grid;place-items:center;
@@ -87,12 +89,13 @@
   .mapTrail .tallTrail{display:block}
   .mapTrail path{stroke-width:5;stroke-dasharray:1 12}
   #courses{grid-template-rows:minmax(348px,1fr) auto}
-  #list a{--diameter:min(39vw,17vh);--diameter:min(42cqw,21cqh,230px)}
-  #list a:nth-child(1){--x:27.6%;--y:83.8%}
-  #list a:nth-child(2){--x:72.4%;--y:65.6%}
-  #list a:nth-child(3){--x:27.6%;--y:47.4%}
-  #list a:nth-child(4){--x:72.4%;--y:29.2%}
-  #list a:nth-child(5){--x:27.6%;--y:11%}
+  #list a{--diameter:min(39vw,17vh);--diameter:min(39cqw,17cqh,210px)}
+  #list a:nth-child(1){--x:27.6%;--y:86%}
+  #list a:nth-child(2){--x:72.4%;--y:70.8%}
+  #list a:nth-child(3){--x:27.6%;--y:55.6%}
+  #list a:nth-child(4){--x:72.4%;--y:40.4%}
+  #list a:nth-child(5){--x:27.6%;--y:25.2%}
+  #list a:nth-child(6){--x:72.4%;--y:10%}
 }
 @media(max-width:660px),(max-height:500px){
   #panel.mapOpen{padding:max(10px,var(--safe-top)) max(12px,var(--safe-right)) max(14px,var(--safe-bottom)) max(12px,var(--safe-left))}
@@ -113,6 +116,8 @@
   .mapTrail path{stroke-width:4;stroke-dasharray:1 10}
   .mapCaption{top:101%}
   .mapCaption small{font-size:10px}
+  #list .done small{padding:2px 3px;font-size:clamp(8px,1.5vw,10px)}
+  .mapCaption strong{font-size:clamp(11px,2vw,15px)}
   #drillNext{top:calc(var(--top) + 56px);min-height:40px}
 }
 @media(max-width:355px){

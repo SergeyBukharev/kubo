@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#241c52">
+  <title>Комната кота · Уровень 6 · Kubo</title>
+  <meta name="description" content="Заведи таймер фокусировки, получи котомани и обустрой уютную комнату в Kubo.">
+  <meta property="og:title" content="Kubo · Комната кота">
+  <meta property="og:image" content="https://buharev.site/kubo/kubo-v3.jpg">
+  <meta property="og:description" content="Проведи время с котом и укрась комнату за заработанные котомани.">
+  <link rel="icon" href="./kubo-48.png?v=3">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=3">
+  <style>
+@font-face{font-family:Nunito;src:url(./vendor/fonts/nunito-cyrillic-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap;unicode-range:U+0400-052F,U+2116}
+@font-face{font-family:Nunito;src:url(./vendor/fonts/nunito-latin-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{
+  --safe-top:max(env(safe-area-inset-top,0px),var(--tg-top,0px));
+  --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-bottom,0px));
+  --safe-left:max(env(safe-area-inset-left,0px),var(--tg-left,0px));
+  --safe-right:max(env(safe-area-inset-right,0px),var(--tg-right,0px));
+  font-family:Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;-webkit-text-size-adjust:100%
+}
+button,input,a,select{font:inherit}
+button,a{touch-action:manipulation}
+*{box-sizing:border-box}
+</style>
+  <style>
+[hidden]{display:none!important}
+:root{--cream:#fff4da;--lime:#c3ff67;--ink:#19263c;--card:#172341f5;--pad:clamp(10px,2.1vmin,24px);color-scheme:dark}
+body{margin:0;color:var(--cream);background:url(./load-hills.svg) center bottom/100% 27% no-repeat,url(./map-clouds.svg) center 70%/100% 60% no-repeat,url(./load-stars.svg) center top/460px auto repeat,radial-gradient(ellipse at 48% 90%,#ffdc8e,transparent 61%),linear-gradient(#231b52,#694da1 41%,#e18695 76%,#ffbb78);height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);padding:calc(var(--safe-top) + var(--pad)) calc(var(--safe-right) + var(--pad)) calc(var(--safe-bottom) + var(--pad)) calc(var(--safe-left) + var(--pad));font-weight:900;overflow:hidden;user-select:none}
+body.night{background-color:#271950;background-blend-mode:normal,normal,normal,multiply,multiply}
+button,a,.glass{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:17px;font-weight:950}
+button,a{cursor:pointer;border:0;min-height:46px;color:inherit;text-decoration:none;padding:0 16px;background:#304267;transition:filter .14s,transform .14s}
+button:hover,a:hover{filter:brightness(1.12)}
+button:active,a:active{transform:translateY(2px)}
+button:disabled{cursor:default;opacity:.78;filter:saturate(.3)}
+:focus-visible{outline:3px solid#ffde66;outline-offset:2px}
+.glass,dialog{background:var(--card);box-shadow:0 4px #1d143c56,inset 0 0 0 2px #ffffff26}
+svg{width:24px;height:24px;flex:none}
+header{display:flex;align-items:center;gap:10px;z-index:1}
+header>*{height:54px}
+#map{margin-right:auto;text-align:left;line-height:1.13;padding-left:10px}
+#map small,#label{display:block;color:var(--lime);text-transform:uppercase;font-size:11px;font-weight:1000;letter-spacing:.08em}
+#music{width:52px;position:relative}
+#music[aria-pressed=false]:before{content:'';height:3px;width:31px;background:#ffb194;box-shadow:0 2px var(--ink);transform:rotate(45deg);position:absolute}
+#wallet{font-size:20px;font-variant-numeric:tabular-nums}
+#wallet svg{width:30px;height:30px}
+main{display:grid;min-height:0;min-width:0;grid-template-rows:auto minmax(0,1fr) auto}
+#heading{text-align:center;pointer-events:none;text-shadow:0 2px #692c55,0 4px #290f47}
+h1{font-size:clamp(26px,5.4vh,53px);letter-spacing:-.045em;margin:0;line-height:1.13;font-weight:1000}
+p{margin:6px 0 0;font-weight:850;font-size:16px;text-wrap:balance}
+#stage{position:relative;min-height:0}
+#room{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:pixelated}
+#room:active{cursor:grabbing}
+#notice,#loading{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);width:max-content;max-width:100%;padding:9px 18px;background:var(--card);border-radius:16px;text-align:center;pointer-events:none}
+#loading{bottom:44%}
+.ready #loading{display:none}
+#dock{display:flex;align-items:stretch;gap:12px;justify-content:center}
+#setup,#running{padding:10px;gap:12px;border-radius:23px}
+#choices{display:flex;gap:6px}
+#choices button{display:block;line-height:1.06;font-size:19px;padding:0 10px;min-width:64px;min-height:54px}
+#choices button small{font-size:12px}
+#choices button:last-child{font-size:28px;min-width:50px}
+[aria-pressed=true][data-minute],#products [aria-pressed=true]{background:#54406c;color:#ffdf8f;box-shadow:inset 0 0 0 2px #ffda75}
+.lime,.gold{background:var(--lime);color:var(--ink);box-shadow:inset 0 -4px #1d381c38,inset 0 2px #ffffff54;font-weight:1000}
+.gold{background:#ffcb63;border-radius:21px;padding-inline:22px;font-size:18px}
+#start{height:54px;font-size:18px;gap:5px}
+#amount{padding-left:9px;margin-left:7px;border-left:2px solid #28364144;font-size:16px}
+#start svg:first-child{width:17px;height:17px}
+#start svg:last-child,#claim svg{filter:drop-shadow(0 1px 1px #73480088)}
+#running{padding:9px 12px 9px 22px;gap:20px}
+#digits{font-weight:1000;font-size:34px;line-height:1.13;display:block;font-variant-numeric:tabular-nums}
+#catalog{display:block;width:min(815px,100%);margin:auto;border-radius:22px;overflow:hidden;padding:10px 13px}
+#products{display:flex;overflow:auto;gap:7px;scrollbar-width:thin;scrollbar-color:#8585a5 transparent;padding:2px 1px 7px;scroll-snap-type:x proximity}
+#products button{font-size:14px;display:grid;gap:2px;min-width:115px;white-space:nowrap;padding:7px 11px;scroll-snap-align:start;flex:none;border-radius:14px}
+#products small{display:flex;align-items:center;justify-content:center;gap:4px;color:#ffe098;font-size:13px;font-weight:900}
+#products svg{width:17px;height:17px}
+#products .placed small{color:var(--lime)}
+#offer{display:flex;gap:9px;align-items:center;margin-top:4px}
+#offer div{line-height:1.25;flex:1}
+#details{display:block;font-size:14px;color:#e9e0fc;font-weight:750}
+#buy{min-width:118px}
+#exitShop{width:46px;font-size:27px}
+dialog{border:0;border-radius:22px;color:inherit;padding:24px;width:min(386px,94vw)}
+dialog::backdrop{background:#0c0a32ac}
+dialog h2{margin:0;font-size:23px}
+dialog form{display:flex;gap:10px;margin-top:19px;justify-content:center}
+@media (min-width:760px) and (min-height:581px){#heading{margin-top:-50px}}
+@media (max-width:759px),(max-height:580px){
+  body{--pad:10px;background-size:130% 20%,160% 62%,340px auto,auto,auto}
+  header{gap:6px}header>*{height:46px}
+  #map{font-size:14px;padding:0 10px;gap:6px}
+  #map img{width:29px}#map small{font-size:10px}
+  #music{width:44px}#wallet{font-size:16px;padding:0 10px;gap:5px}#wallet svg{width:24px}
+  #heading{margin-top:3.5vh}h1{font-size:clamp(26px,4.6vh,38px)}
+  p{font-size:14px}#notice{font-size:13px;bottom:2%}
+  #offer{gap:6px}#catalog{padding:8px}
+  #details{font-size:12px}#itemName{font-size:14px}#buy{min-width:0;font-size:13px;padding:0 10px}#exitShop{min-width:44px}
+  #products button{font-size:13px;min-width:92px}
+  #setup,#running{gap:7px;padding:8px}
+  #running{padding-left:13px}
+  #choices button{font-size:16px;min-width:0;padding:0 7px;min-height:45px}
+  #choices button small{font-size:11px}
+  #choices button:last-child{min-width:43px}
+  #start{font-size:16px;padding:0 10px;height:46px}
+  #dock{gap:8px}
+  #store{font-size:15px;padding:0 13px}
+}
+@media (max-width:759px) and (orientation:portrait){
+  #dock{align-items:flex-end}
+  #setup,#running{display:grid;grid-template-columns:1fr;flex:1;position:relative;padding:9px}
+  #choices button{flex:1}#choices button small{display:block}
+  #store{padding:0 12px;flex-direction:column;height:119px;gap:7px}
+  #store svg{width:31px;height:31px}
+  #running{text-align:center}
+  #heading{margin-top:clamp(9px,4.5vh,58px)}
+  #offer{display:grid;grid-template-columns:1fr auto auto}
+  #offer div{grid-column:1/-1;min-height:36px;padding-left:4px}
+  #buy{grid-column:1/3}
+  #digits{font-size:30px}
+}
+@media (max-height:580px) and (orientation:landscape){
+  body{--pad:7px}
+  #heading{margin-top:-46px;height:46px;align-self:start;padding-inline:154px}
+  #heading h1{font-size:22px}
+  #subtitle{font-size:12px;margin-top:2px}
+  #store{gap:5px}#start{padding-inline:7px}#setup,#running{padding:5px;gap:6px}
+  #choices{gap:4px}
+  #choices button{padding:0 6px;font-size:15px}
+  #catalog{padding:6px 8px}
+  #products button{padding-block:4px}
+  #products{padding-bottom:2px}
+  #dock{gap:5px}
+  #offer{margin-top:0}
+  #digits{font-size:24px}
+}
+@media (max-height:580px) and (max-width:690px) and (orientation:landscape){#subtitle{display:none}#heading{padding-top:10px}#store{font-size:13px;padding-inline:9px}#choices small{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+  <link rel="modulepreload" href="./chunk-QLWS4VDY.js"><link rel="modulepreload" href="./chunk-GPNPNOEG.js"><link rel="modulepreload" href="./chunk-5RG77FYV.js">
+  <script type="module" src="./room.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="money" viewBox="0 0 24 24"><path d="M7 1h10v2h3v3h2v12h-2v3h-3v2H7v-2H4v-3H2V6h2V3h3Z" fill="#e58232"/><path d="M7 1h10v2h3v3h2v9h-2v3h-3v2H7v-2H4v-3H2V6h2V3h3Z" fill="#ffdf65"/><path fill="#fff8be" d="M7 2h8v2H8v2H5V4h2Z"/><path fill="#ca6b32" d="M6 8h2v3H6Zm4-2h2v3h-2Zm4 1h2v3h-2ZM9 12h2v-2h3v2h2v4h-3v-1h-2v1H8v-3h1Z"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v10a4 3.5 0 1 0 2 3V9l10-2v6a4 3.5 0 1 0 2 3V2Z"/></symbol>
+    <symbol id="shop" viewBox="0 0 24 24"><path d="M3 11v10h18V11M2 8l2-5h16l2 5v1a3.33 3.33 0 0 1-6.66 0 3.34 3.34 0 0 1-6.68 0A3.33 3.33 0 0 1 2 9ZM9 21v-6h6v6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></symbol>
+  </svg>
+  <header>
+    <a id="map" class="glass" href="./?view=map" aria-label="Карта уровней"><img src="./island.svg" width="36" height="36" alt=""><span><small>Карта</small>Уровень 6</span></a>
+    <button id="music" class="glass" aria-pressed="false" aria-label="Музыка"><svg><use href="#note"/></svg></button>
+    <button id="wallet" class="glass" aria-label="Котомани · Открыть магазин"><svg><use href="#money"/></svg><strong id="balance">10</strong></button>
+  </header>
+  <main>
+    <div id="heading"><h1>Комната кота</h1><p id="subtitle">Ставь таймер и зарабатывай котомани</p></div>
+    <div id="stage"><canvas id="room" aria-label="Комната кота в 3D. Потяни в сторону, чтобы повернуть комнату."></canvas>
+      <div id="notice" role="status" hidden></div>
+      <div id="loading">Зажигаем камин…</div>
+    </div>
+    <div id="dock">
+      <section class="glass" id="setup" aria-label="Таймер фокусировки">
+        <div id="choices" role="group" aria-label="Длительность">
+          <button data-minute="5" aria-pressed="true">5 <small>мин</small></button>
+          <button data-minute="10" aria-pressed="false">10 <small>мин</small></button>
+          <button data-minute="15" aria-pressed="false">15 <small>мин</small></button>
+          <button data-minute="0" aria-label="Свободный режим" aria-pressed="false">∞</button>
+        </div>
+        <button class="lime" id="start"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7Z" fill="currentColor"/></svg>Начать<span id="amount">+20</span><svg><use href="#money"/></svg></button>
+      </section>
+      <section class="glass" id="running" hidden>
+        <div><small id="label">До конца фокуса</small><strong id="digits" role="timer">05:00</strong></div>
+        <button id="stop">Завершить</button>
+        <button class="lime" id="claim" hidden>Забрать <span id="earned"></span><svg><use href="#money"/></svg></button>
+      </section>
+      <button class="gold" id="store"><svg><use href="#shop"/></svg>Котошоп</button>
+    </div>
+    <section class="glass" id="catalog" aria-label="Котошоп" hidden>
+      <div id="products" role="group" aria-label="Предпросмотр предметов"></div>
+      <div id="offer"><div><strong id="itemName"></strong><span id="details"></span></div>
+        <button id="buy" class="lime"></button>
+        <button id="exitShop" aria-label="Закрыть магазин">×</button>
+      </div>
+    </section>
+  </main>
+  <dialog aria-labelledby="question"><h2 id="question">Остановить таймер?</h2><p>За незавершённый сеанс котомани не начисляются.</p>
+    <form method="dialog"><button value="stop">Завершить</button><button class="lime" value="back" autofocus>Продолжить</button></form>
+  </dialog>
+</body></html>
