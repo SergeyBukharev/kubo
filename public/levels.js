@@ -1,4 +1,5 @@
 import {generateIslands} from './islands.js'
+import {hitsObstacle} from './obstacles.js'
 
 // Coordinates refer to the top centre of a platform, in metres.
 function course(name, theme, rows) {
@@ -63,7 +64,7 @@ const webRoutes = new Map([
   [levels[2], [[5,3,-6.5], [8.5,5,-11.5]]]
 ])
 export function playableLevel(level) {
-  if (level.training || level.platforms.some(p=>p.type==='island')) return level
+  if (level.training || level.sphere || level.platforms.some(p=>p.type==='island')) return level
   const route = webRoutes.get(level) ?? []
   const ghosts = route.map(([x,y,z]) => ({x,y,z,w:3,d:3,type:'ghost'}))
   const playable = {...level, platforms:[...level.platforms,...ghosts]}
@@ -80,13 +81,18 @@ export function validateLevel(level) {
   if (!Array.isArray(platforms) || platforms.length < 3 || platforms.length > 64) return 'На трассе должно быть от 3 до 64 платформ.'
   for (const [i, platform] of platforms.entries()) {
     if (!platform || typeof platform !== 'object') return 'Проверьте платформу '+(i+1)
-    const allowed = i === 0 ? ['start'] : i === platforms.length-1 ? ['finish'] : ['normal','ice','check','spring','ghost']
+    const allowed = i === 0 ? ['start'] : i === platforms.length-1 ? ['finish'] : ['normal','ice','check','spring','ghost','spikes','sweeper','laser']
     if (!allowed.includes(platform.type)) return 'Проверьте тип платформы '+(i+1)
     for (const [key,[min,max]] of Object.entries(limits)) {
       const value = platform[key]
       if (!Number.isFinite(value) || value<min || value>max || !Number.isInteger(value*2)) {
         return 'Проверьте размеры и координаты платформы '+(i+1)
       }
+    }
+  }
+  for(const [i,spawn] of platforms.entries()){
+    if((spawn.type==='start'||spawn.type==='check') && platforms.some(b=>hitsObstacle(spawn,b,true))){
+      return 'Освободите место появления игрока на платформе '+(i+1)+'.'
     }
   }
   return null

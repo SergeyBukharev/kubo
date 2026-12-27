@@ -37,6 +37,23 @@ async function check(browser, touch) {
   await open()
   assert.deepEqual(await draft(), seed)
   const press = selector => touch ? page.tap(selector) : page.click(selector)
+  for(const type of ['spikes','sweeper','laser']){
+    const selector = '[data-type="'+type+'"]'
+    assert.ok(await page.isVisible(selector),'Missing obstacle: '+type)
+    await press(selector)
+    assert.equal((await draft()).level.platforms[1].type,type)
+    assert.equal(await page.getAttribute(selector,'aria-pressed'),'true')
+    assert.ok(await page.isVisible('#obstacle-hint'))
+    assert.ok((await page.innerText('#obstacle-hint')).trim())
+    await page.screenshot({path:join(tmpdir(),'kubo-'+(touch?'touch':'editor')+'-'+type+'.png')})
+    await press('#clear-obstacle')
+    assert.equal((await draft()).level.platforms[1].type,'normal')
+    assert.ok(await page.isHidden('#obstacle-hint'))
+    await press('#undo')
+    assert.equal((await draft()).level.platforms[1].type,type)
+    await press('#undo')
+  }
+  assert.deepEqual(await draft(),seed)
   assert.equal(await page.locator('#hero').count(),1,'The preview needs a reach selector')
   const maxReach = () => page.textContent('#reach-value')
   const catReach = await maxReach()

@@ -193,6 +193,50 @@ test('online includes joined players across levels but excludes idle and rejecte
   idle.close();
 });
 
+test('rooms use a short explicit game nickname and never infer it from Telegram data', async t => {
+  const url = await serve(t);
+  const initData = new URLSearchParams({ user: '{"username":"PrivateProfile","first_name":"PrivateName"}' }).toString();
+  const one = await connect(url, { initData, name: '  Мяу\u202e\u0000   Кот  ' });
+  const two = await connect(url, { initData });
+  assert.deepEqual(two.first.players.map(p => p.name), ['Мяу Кот', 'Игрок 2']);
+  assert.doesNotMatch(JSON.stringify(two.first), /PrivateProfile|PrivateName/);
+  one.send({ type: 'name', name: '123456789012345⭐zzz' });
+  const changed = await receive(two.ws, p => p.players[0].name !== 'Мяу Кот');
+  assert.equal(changed.players[0].name, '123456789012345⭐');
+  one.send({ type: 'name', name: ' \u2067 ' });
+  await receive(two.ws, p => p.players[0].name === 'Игрок 1');
+});
+
+test('room records actual arrival order without stopping peers and retains a departing winner', async t => {
+  const url = await serve(t);
+  const { id: level } = await (await publish(url, { ...sample, platforms: [
+    { x: 0, y: 0, z: 0, w: 3, d: 2, type: 'start' },
+    { x: 6, y: 0, z: 0, w: 3, d: 2, type: 'normal' },
+    { x: 0, y: 0, z: -2, w: 3, d: 2, type: 'finish' },
+  ] })).json();
+  const one = await connect(url, { level, name: 'Лис', skin: 'rabbit' });
+  const two = await connect(url, { level, name: 'Соня' });
+  const run = { type: 'input', x: 0, z: -1, seq: 1 };
+  two.send({ ...run, ability: true });
+  const first = await receive(one.ws, p => p.players[1].state.finished);
+  const winner = { id: two.first.id, name: 'Соня', skin: 'cat' };
+  assert.deepEqual(first.finishers, [winner]);
+  assert.equal(first.players[0].state.finished, false);
+  assert.equal(first.players[0].state.paused, false);
+  one.send(run);
+  const both = await receive(one.ws, p => p.players[0].state.finished);
+  assert.ok(both.players[0].state.elapsed < both.players[1].state.elapsed);
+  assert.deepEqual(both.finishers, [winner, { id: one.first.id, name: 'Лис', skin: 'rabbit' }]);
+  two.ws.close();
+  const left = await receive(one.ws, p => p.players.length === 1);
+  assert.deepEqual(left.finishers, both.finishers);
+  one.send({ type: 'reset' });
+  const restarted = await receive(one.ws, p => !p.players[0].state.started);
+  assert.deepEqual(restarted.finishers, [winner]);
+  assert.deepEqual((await connect(url, { level })).first.finishers, [winner]);
+  assert.deepEqual((await connect(url, { level, room: 'FRESH' })).first.finishers, []);
+});
+
 test('skin choices are visible to peers on join and can change without resetting a player', async t => {
   const url = await serve(t);
   const one = await connect(url);

@@ -10,6 +10,16 @@ const cache=(key,fn)=>{
 const transform=new T.Matrix4(),euler=new T.Euler(),quat=new T.Quaternion()
 const point=new T.Vector3(),scale=new T.Vector3(),color=new T.Color()
 export const matte=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
+
+// An instanced draw has one shared bounding box. Remove individual rings
+// outside the viewport before uploading the active matrices.
+export function ringViewport(){
+  const clip=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Sphere(new T.Vector3(),.95)
+  return {
+    update(camera){frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))},
+    contains(center){bounds.center.copy(center);return frustum.intersectsSphere(bounds)}
+  }
+}
 export class Batch {
   positions=[]
   colors=[]

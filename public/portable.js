@@ -2,7 +2,7 @@ import {validateLevel} from './levels.js'
 
 // Half-metre coordinates fit in one byte except Z. Keep 64 islands below 1 KB.
 // The array index is part of the shared URL format. Append new types here.
-const kinds=['start','normal','ice','check','spring','finish','ghost']
+const kinds=['start','normal','ice','check','spring','finish','ghost','spikes','sweeper','laser']
 export function encodeMap(level){
   const error=validateLevel(level)
   if(error)throw new Error(error)

@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {Batch,random} from './geometry.js'
+import {Batch,random,ringViewport} from './geometry.js'
 import {createDaylight,localHour} from './daylight.js'
 import {hasCoin,webPoint} from './physics.js'
+import {spikeHalfWidth,armRadius,armAngle,beamHalfWidth,laserOn} from './obstacles.js'
 const pi=Math.PI
 const themes=[
   {grass:0x90db48,lip:0x54b633,
@@ -340,6 +341,61 @@ function gold(){
   b.ball(0xfffee6,-.33,.4,.11,.155,.055,.055,-.48)
   return b.mesh(new T.MeshLambertMaterial({vertexColors:true,emissive:0x955300}))
 }
+
+// Keep fixed pieces in the island batch, outside the attachment faces for webs.
+// In the editor the moving parts sit at their initial pose without an idle loop.
+function spikes(b,v){
+  const {x,y,z}=v,width=2*spikeHalfWidth(v)
+  const count=2*Math.floor(width/1.28)+1,step=width/count
+  b.box(0x381f47,x,y+.07,z,width+.12,.14,.74)
+  b.box(0xff384a,x,y+.12,z,width+.06,.08,.76)
+  for(let i=0;i<count;i++){
+    const u=x+(i-(count-1)/2)*step
+    b.cyl(0xff392d,u,y+.32,z,step*.22,step*.5,.34,6)
+    b.cyl(0xfff3c5,u,y+.61,z,0,step*.22,.25,6)
+  }
+}
+function sweeper(b,v,animations){
+  const {x,y,z}=v,r=armRadius(v)
+  for(let i=0;i<16;i++){
+    const a=i*pi/8
+    b.box(i%2?0xffec96:0xf65b20,x+r*Math.sin(a),y+.018,z+r*Math.cos(a),r*.31,.035,.1,0,a)
+  }
+  b.cyl(0x3c2c68,x,y+.15,z,.23,.35,.3,8)
+  const arm=new Batch()
+  arm.box(0xff6814,0,0,0,r*2,.28,.28)
+  for(const side of [-1,1]){
+    arm.box(0x7f2035,side*(r-.08),0,0,.16,.34,.34)
+    for(let i=0;i<Math.ceil(r);i++)
+      arm.box(0xfff8dc,side*(r-.26-i*.72),0,0,.16,.3,.3)
+  }
+  arm.cyl(0x29234d,0,0,0,.29,.29,.41,8)
+  arm.cyl(0xffcf26,0,.23,0,.17,.21,.07,8)
+  const mesh=arm.mesh()
+  mesh.position.set(x,y+.47,z)
+  animations?.push((_,aspect,time)=>mesh.rotation.y=armAngle(time))
+  return mesh
+}
+const neon=new T.MeshBasicMaterial({vertexColors:true})
+function laser(b,v,animations){
+  const {x,y,z}=v,r=beamHalfWidth(v)
+  const beam=new Batch()
+  b.box(0x542465,x,y+.022,z,2*r,.044,.26)
+  for(const side of [-1,1]){
+    const u=x+side*r
+    b.box(0x292348,u,y+.49,z,.39,.98,.54)
+    b.box(0xbc72ff,u,y+.53,z,.42,.54,.56)
+    b.box(0x332746,u,y+.53,z,.43,.35,.57)
+    b.box(0x46fff3,u,y+.99,z,.28,.08,.36)
+    beam.box(0xff1677,u,y+.99,z,.3,.1,.38)
+  }
+  beam.box(0xff0870,x,y+.69,z,2*r,.22,.19)
+  beam.box(0xffecfc,x,y+.69,z,2*r,.075,.2)
+  const mesh=beam.mesh(neon)
+  animations?.push((_,aspect,time)=>mesh.visible=laserOn(time))
+  return mesh
+}
+
 export function platformMesh(v,theme=0,r=random(7),animations){
   if(v.type==='ghost')return ghostMesh(v)
   const p=themes[theme]
@@ -348,8 +404,11 @@ export function platformMesh(v,theme=0,r=random(7),animations){
   const ice=type==='ice',home=type==='start',check=type==='check',spring=type==='spring'
   const palette=ice?{...p,grass:0x6ee8ff,lip:0x2789ee,soil:0xb8faff}:check?{...p,grass:0x4ddda9,lip:0x00b4b0}:p
   const terrainFaces=land(b,x,y,z,w,d,palette,theme,r,home||type==='island'?2.2:1)
-  let blades
-  if(type==='island')blades=grove(b,v,p,theme,r,animations)
+  let moving
+  if(type==='island')moving=grove(b,v,p,theme,r,animations)
+  else if(type==='spikes')spikes(b,v)
+  else if(type==='sweeper')moving=sweeper(b,v,animations)
+  else if(type==='laser')moving=laser(b,v,animations)
   else if(!ice&&!spring)decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
   const padStart=b.positions.length/9
   if(ice){
@@ -374,7 +433,7 @@ export function platformMesh(v,theme=0,r=random(7),animations){
   if(type==='finish')gateway(b,x,y,z,w)
   // Logical surfaces share a draw call with the flags, plants and loose debris.
   const mesh=islandMesh(b)
-  if(blades)mesh.add(blades)
+  if(moving)mesh.add(moving)
   mesh.userData.webFaces={terrainFaces,padStart,padEnd}
   return mesh
 }
@@ -433,10 +492,15 @@ export function buildWorld(scene,level,renderer,preview=null,meshes){
   const lighting=createDaylight(scene,{renderer,...backdrop})
   const lamps=nightLights(scene,level)
   let hour=preview??localHour(),nextCheck=0
-  const ring=gold(),rings=new Map()
+  const ring=gold(),ringIndices=[]
+  const rings=new T.InstancedMesh(ring.geometry,ring.material,level.platforms.filter(hasCoin).length)
+  rings.name='rings'
+  rings.frustumCulled=false
+  rings.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const viewport=rings.count>10?ringViewport():null
+  scene.add(rings)
   const ghosts=[]
   for(const [i,v] of level.platforms.entries()){
-    const {x,y,z}=v
     const ground=platformMesh(v,theme,r,animations)
     if(meshes)meshes[i]=ground
     ground.castShadow=ground.receiveShadow=v.type!=='ghost'
@@ -445,19 +509,14 @@ export function buildWorld(scene,level,renderer,preview=null,meshes){
       ground.material=phantom.clone()
       ghosts.push([ground,v])
     }
-    if(hasCoin(v)){
-      const m=ring.clone()
-      m.position.set(x,y+1.17,z)
-      scene.add(m)
-      rings.set(i,m)
-    }
+    if(hasCoin(v))ringIndices.push(i)
   }
   return (time,camera,coins,me)=>{
     if(preview===null&&time>=nextCheck){
       hour=localHour()
       nextCheck=time+1
     }
-    for(const fn of animations)fn(time,camera.aspect)
+    for(const fn of animations)fn(time,camera.aspect,me?.obstacleTime??0)
     lighting.update(camera,hour,theme,me)
     lamps(1-lighting.day,renderer.domElement.height)
     ring.material.emissiveIntensity=1+(1-lighting.day)*1.8
@@ -466,10 +525,19 @@ export function buildWorld(scene,level,renderer,preview=null,meshes){
       const near=Math.max(Math.abs(me.x-v.x)-v.w/2,Math.abs(me.z-v.z)-v.d/2)
       mesh.material.opacity=.22+.78*T.MathUtils.clamp(Math.max(near,me.y-v.y+1),0,1)
     }
-    for(const [i,m] of rings){
-      m.visible=!coins.includes(i)
-      m.position.y=level.platforms[i].y+1.19+.105*Math.sin(2.25*time+i)
-      m.rotation.y=.63*Math.sin(time*1.85+i)
+    let count=0
+    viewport?.update(camera)
+    for(const i of ringIndices){
+      if(coins.includes(i))continue
+      const b=level.platforms[i]
+      ring.position.set(b.x,b.y+1.19+.105*Math.sin(2.25*time+i),b.z)
+      if(viewport&&!viewport.contains(ring.position))continue
+      ring.rotation.y=.63*Math.sin(time*1.85+i)
+      ring.updateMatrix()
+      rings.setMatrixAt(count++,ring.matrix)
     }
+    rings.count=count
+    rings.visible=!!count
+    if(count)rings.instanceMatrix.needsUpdate=true
   }
 }

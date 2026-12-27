@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WALL_CONTACT } from './parkour.js';
+import { WALL_CONTACT, JET_SPEED, WALL_RUN } from './parkour.js';
 
 // Each player slot keeps its pullover and scarf colors across skins.
 const palettes = [
@@ -12,6 +12,7 @@ export const runnerColors = palettes.map(([color]) => color);
 const cream='#fff0d7', rose='#ff9d95', cocoa='#42232a', gold='#ffb849';
 const plum='#423078', iris='#7956c2', silk='#6dfff6';
 const ember='#ff5a1e', carbon='#192036', ice='#89fcff';
+const engineOffset=.196, nozzleDepth=.183;
 const { sin, cos, PI } = Math;
 const { lerp, clamp, damp } = THREE.MathUtils;
 
@@ -31,8 +32,10 @@ function createSkeleton(skin) {
   const head = joint(chest, 0, skin === 'rabbit' ? .446 : .466, -.012);
   const eyes = joint(head, 0, skin === 'rabbit' ? .231 : spider ? .377 : .308);
   eyes.name = 'eyes';
-  const tail = skin === 'dash' ? joint(chest, -.22, .396, .248) : joint(hip, 0, .067, .2);
+  const tail = skin === 'dash' ? joint(chest, -.292, .421, .248) : joint(hip, 0, .067, .2);
   tail.name = skin === 'dash' ? 'streamer' : skin === 'human' ? 'satchel' : spider ? 'abdomen' : 'tail';
+  const pack = skin === 'dash' ? joint(chest, 0, .2, .37) : null;
+  if (pack) pack.name = 'jetpack';
   const limbs = [-1, 1].map(s => {
     const side = s < 0 ? 'left' : 'right';
     const ear = skin === 'rabbit' ? joint(head, s * .192, .392, .016) : null;
@@ -56,11 +59,11 @@ function createSkeleton(skin) {
     ] : [];
     return {s, ear, shoulder, elbow, thigh, shin, foot, legs};
   });
-  return {skin, bones, hip, chest, head, eyes, tail, limbs};
+  return {skin, bones, hip, chest, head, eyes, tail, pack, limbs};
 }
 
 // Rigid pieces use one bone per vertex. All the trim shares the same draw call.
-function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
+function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, pack, limbs }) {
   const [suit, trim, accent] = [{ slot: 0 }, { slot: 1 }, { slot: 2 }];
   const shade = ({ slot }, amount) => ({ slot, amount });
   const pieces = [], boneIds = [], weights = [], colors = [], tints = [];
@@ -326,7 +329,16 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   puff(chest, accent, -.234, .283, .292, .122, .279, .077, .19);
 
   if (dash) {
+    stamp(pack, navy, new THREE.BoxGeometry(.57,.31,.211), 0,0,-.039);
+    stamp(pack, gold, new THREE.BoxGeometry(.068,.211,.105), 0,0,.093);
     for(const s of [-1,1]){
+      // Twin turbines and their recessed, luminous throats face the chase camera.
+      const x=s*engineOffset;
+      stamp(pack, ember, new THREE.CylinderGeometry(.164,.14,.23,8,1,true,PI/8), x,0,-.019, PI/2);
+      stamp(pack, cream, new THREE.CylinderGeometry(.169,.169,.058,8,1,true,PI/8), x,0,.067, PI/2);
+      stamp(pack, carbon, new THREE.CylinderGeometry(.125,.169,.082,8,1,true,PI/8), x,0,.137, PI/2);
+      patch(pack, carbon, x,0,.178, .232,.232, PI);
+      patch(pack, ice, x,0,nozzleDepth, .156,.156, PI);
       const length=s<0?.58:.39;
       stamp(tail, ember, new THREE.BoxGeometry(.124,.054,length), .068*s,0,length/2,0,.18*s);
       stamp(tail, gold, new THREE.BoxGeometry(.126,.056,.065), .097*s,0,length-.085,0,.18*s);
@@ -403,6 +415,40 @@ function buildTemplate({ skin, bones, hip, chest, head, eyes, tail, limbs }) {
   return { geometry, tints };
 }
 
+// Two stepped plumes and their drifting sparks share a single unlit draw.
+function makeExhaust(pack) {
+  const colors=['#e4ffff',ice,'#ffd343',ember,gold,ember];
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),colors.length*2);
+  mesh.name='exhaust';
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,1),1.15);
+  for(let i=0;i<mesh.count;i++)mesh.setColorAt(i,new THREE.Color(colors[i%colors.length]));
+  pack.add(mesh);
+  const matrix=new THREE.Matrix4();
+  function fire(time,boost) {
+    let index=0;
+    for(const s of [-1,1]){
+      const x=s*engineOffset, pulse=sin(time*39+s);
+      const length=.75+.53*boost+.096*pulse;
+      let z=nozzleDepth;
+      for(const size of [.161,.135,.105,.074]){
+        const d=length*.25;
+        matrix.makeScale(size,size,d).setPosition(x,0,z+d/2);
+        mesh.setMatrixAt(index++,matrix);
+        z+=d;
+      }
+      for(const side of [-1,1]){
+        const age=(time*4+.5+side*.25+s*.13)%1;
+        const size=.089*(1-age);
+        matrix.makeScale(size,size,size).setPosition(x+side*age*.135,age*pulse*.09,z-.27+age*.6);
+        mesh.setMatrixAt(index++,matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+  }
+  return {mesh,fire};
+}
+
 // Folded fabric panels and the two suspension straps share one draw call.
 function makeGlider() {
   const vertices=[],colors=[];
@@ -442,7 +488,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   if (!spider && !dash && skin !== 'human' && skin !== 'rabbit') skin = 'cat';
   const root = new THREE.Group();
   const rig = createSkeleton(skin);
-  const { bones, hip, chest, head, eyes, tail, limbs } = rig;
+  const { bones, hip, chest, head, eyes, tail, pack, limbs } = rig;
   if (!templates.has(skin)) templates.set(skin, buildTemplate(rig));
   const template = templates.get(skin);
   const geometry = template.geometry.clone();
@@ -454,17 +500,18 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   mesh.add(hip);
   mesh.bind(new THREE.Skeleton(bones));
+  if(pack)pack.rotation.x=.224;
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.41);
   mesh.castShadow = true;
   root.add(mesh);
 
   let clock = 0, phase = 0, speed = 0, air = 0, cheer = 0, cast = 0, hang = 0;
-  let bank = 0, wing;
+  let bank = 0, wing, exhaust;
   let onGround = true, leading = 1, landing = 1;
 
   function animate(dt, state) {
     const { vx = 0, vy = 0, vz = 0, grounded = true, finished = false } = state;
-    const riding = dash && state.wallRun;
+    const riding = dash && state.wallRun && !grounded && !finished;
     const flying = skin==='human' && state.gliding && !grounded;
     if(flying && !wing){
       wing=makeGlider();
@@ -480,13 +527,18 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       hip.rotation.z = -bank*PI/2;
     }
     clock += dt;
-    speed = damp(speed, finished ? 0 : Math.min(1, Math.hypot(vx, vz) / 7), 16, dt);
+    const velocity = Math.hypot(vx, vz);
+    speed = damp(speed, finished ? 0 : Math.min(1, velocity / 7), 16, dt);
+    if(exhaust)exhaust.mesh.visible=!!riding;
     if (grounded) {
       if (!onGround) landing = 0;
       landing = Math.min(1, landing + dt * 4.8);
       phase += dt * (8 + speed * 9);
     } else if (riding) {
-      phase += dt * (10 + speed * 11);
+      const boost=clamp((velocity-WALL_RUN)/(JET_SPEED-WALL_RUN),0,1);
+      exhaust ??= makeExhaust(pack);
+      exhaust.fire(clock,boost);
+      phase += dt * (10 + speed * 11 + boost * 5);
     } else if (onGround) {
       leading = cos(phase) >= 0 ? 1 : -1;
     }
@@ -580,7 +632,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       chest.rotation.z += bank*.75;
       head.rotation.z += bank*.37;
       hip.position.y += Math.abs(bank)*.13;
-      tail.rotation.set(.94-.91*run+.13*sin(clock*11), -.42+.16*stride*run, .27*bank);
+      tail.rotation.set(.54-.51*run+.13*sin(clock*11), -.64+.16*stride*run, .27*bank);
     } else if (spider) {
       tail.rotation.set(.09*breathe + .15*air, .14*stride*run, .13*celebration*cheer);
     } else if (skin === 'human') {
@@ -601,6 +653,11 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   function dispose() {
     root.removeFromParent();
     if(wing){wing.geometry.dispose();wing.material.dispose();}
+    if(exhaust){
+      exhaust.mesh.dispose();
+      exhaust.mesh.geometry.dispose();
+      exhaust.mesh.material.dispose();
+    }
     mesh.skeleton.dispose();
     mesh.material.dispose();
     mesh.geometry.dispose();

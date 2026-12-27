@@ -64,6 +64,17 @@ test('sky follows an off-centre perspective camera in the editor',()=>{
   assert.ok(sample.distanceTo(ray)<1e-6)
 })
 
+test('Rings share one draw and picking them up or restarting updates the batch',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const world=buildWorld(scene,levels[0],recorder(),12)
+  const batch=scene.children.find(mesh=>mesh.name==='rings'&&mesh.isInstancedMesh)
+  assert.ok(batch)
+  for(const [coins,n] of [[[],6],[[1,2],4],[[1,2,4,5,8,9],0],[[],6]]){
+    world(0,camera,coins)
+    assert.equal(batch.count,n)
+  }
+})
+
 test('The game raster follows the aspect ratio, including portrait and wide phones',()=>{
   assert.deepEqual(rasterSize(1280,960),[256,192])
   assert.deepEqual(rasterSize(1280,720),[341,192])

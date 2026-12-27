@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core'
 // frame after #view's first on-screen draw is our first-paint approximation.
 function observeFrame(){
   const gl=WebGL2RenderingContext.prototype
-  let offscreen=false,drawn=false
+  let offscreen=false,drawn=false,calls=0,triangles=0
   const bind=gl.bindFramebuffer
   gl.bindFramebuffer=function(target,framebuffer){
     if(this.canvas.id==='view'&&target!==this.READ_FRAMEBUFFER)offscreen=!!framebuffer
@@ -14,7 +14,13 @@ function observeFrame(){
     const draw=gl[name]
     gl[name]=function(...args){
       draw.apply(this,args)
-      if(drawn||offscreen||this.canvas.id!=='view')return
+      if(drawn||this.canvas.id!=='view')return
+      calls++
+      if(args[0]===this.TRIANGLES){
+        const count=name.startsWith('drawElements')?args[1]:args[2]
+        triangles+=count/3*(name.endsWith('Instanced')?args.at(-1):1)
+      }
+      if(offscreen)return
       drawn=true
       requestAnimationFrame(()=>{
         const firstFrameMs=Math.round(performance.now())
@@ -23,7 +29,7 @@ function observeFrame(){
         const responses=['navigation','resource'].flatMap(type=>performance.getEntriesByType(type))
           .filter(entry=>/^https?:/.test(entry.name))
         const assetBytes=responses.reduce((sum,item)=>sum+item.encodedBodySize,0)
-        window.benchmarkResult={firstFrameMs,assetBytes,requests:responses.length}
+        window.benchmarkResult={firstFrameMs,assetBytes,requests:responses.length,calls,triangles}
       })
     }
   }

@@ -3,6 +3,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { TICK, clearAbility, createPlayer, resetPlayer, respawn, sameWebPoint, stepPlayer } from '../public/physics.js';
 import { playableLevel } from '../public/levels.js';
 import { resetParkour } from '../public/parkour.js';
+import { cleanNickname } from '../public/nickname.js';
+import { updateFinish } from './finish.mjs';
 
 const CAPACITY = 8;
 const SKINS = new Set(['cat', 'human', 'rabbit', 'spider']);
@@ -22,15 +24,15 @@ function reject(ws, error) {
 
 function snapshot(room, online) {
   const players = Array.from(room.members.values(), member => member.player);
-  return { serverTime: Date.now(), room: room.code, online, players };
+  return { serverTime: Date.now(), room: room.code, online, players, finishers: room.finishers };
 }
 
-function addPlayer(ws, room, skin, online) {
+function addPlayer(ws, room, skin, online, name) {
   const taken = new Set(Array.from(room.members.values(), m => m.player.color));
   let color = 0;
   while (taken.has(color)) color++;
   const player = {
-    id: randomBytes(8).toString('hex'), name: 'Игрок ' + (color + 1), color, skin,
+    id: randomBytes(8).toString('hex'), name: cleanNickname(name) || 'Игрок ' + (color + 1), color, skin,
     state: createPlayer(room.level), ack: 0,
   };
   const member = { player, input: idle(0), lastInput: 0 };
@@ -41,15 +43,22 @@ function addPlayer(ws, room, skin, online) {
   return member;
 }
 
-function control(ws, member, level, data) {
+function control(ws, member, room, data) {
   const { player, input } = member;
+  const { level } = room;
+  if (data.type === 'name') {
+    player.name = cleanNickname(data.name) || 'Игрок ' + (player.color + 1);
+    if (member.finish) member.finish.name = player.name;
+    return;
+  }
   if (data.type === 'skin') {
     if (level.training) {
       if (!['dash','spider'].includes(data.skin) || data.skin===player.skin) return;
       resetParkour(player.state);
-    } else if (!SKINS.has(data.skin)) return reject(ws, 'Неизвестный персонаж.');
+    } else if (!SKINS.has(data.skin)&&!(level.sphere&&data.skin==='dash')) return reject(ws, 'Неизвестный персонаж.');
     if (player.skin === data.skin) return;
     player.skin = data.skin;
+    if(level.sphere)resetParkour(player.state);
     member.input = idle(input.seq);
     clearAbility(player.state);
     return;
@@ -67,6 +76,7 @@ function control(ws, member, level, data) {
     member.input = idle(input.seq);
     if (data.type === 'reset') resetPlayer(player.state, level);
     else respawn(player.state, level);
+    updateFinish(room, member, CAPACITY);
     return;
   }
   const { x, z, jump = false, jumpDown = true, web = false, ability = false, aim = player.state.yaw, seq = input.seq } = data;
@@ -117,7 +127,7 @@ export function attachRooms(http, getLevel, verify) {
     }
     const key = levelId + ':' + code;
     if (!rooms.has(key)) {
-      rooms.set(key, { key, code, levelId, level, automatic, members: new Map() });
+      rooms.set(key, { key, code, levelId, level, automatic, members: new Map(), finishers: [] });
     }
     return rooms.get(key);
   }
@@ -148,13 +158,13 @@ export function attachRooms(http, getLevel, verify) {
       try { if (!binary) packet = JSON.parse(bytes.toString()); }
       catch { return reject(ws, 'Некорректный JSON.'); }
       if (!packet || typeof packet !== 'object') return reject(ws, 'Неизвестное сообщение.');
-      if (member) return control(ws, member, room.level, packet);
+      if (member) return control(ws, member, room, packet);
       const { type, room: code = 'OPEN', level: id, initData, skin = 'cat' } = packet;
       if (type !== 'join' || typeof code !== 'string' || !/^[A-Z0-9]{4,10}$/.test(code)) {
         return reject(ws, 'Проверьте код комнаты.');
       }
       if (!verify(initData)) return reject(ws, 'Откройте игру заново в Telegram.');
-      if (id !== '4' && !SKINS.has(skin)) return reject(ws, 'Неизвестный персонаж.');
+      if (id !== '4' && !(id==='5'&&skin==='dash') && !SKINS.has(skin)) return reject(ws, 'Неизвестный персонаж.');
       let level;
       try { level = getLevel(id); }
       catch { return reject(ws, 'Не удалось загрузить карту.'); }
@@ -163,7 +173,7 @@ export function attachRooms(http, getLevel, verify) {
       if (room.members.size >= CAPACITY) return reject(ws, 'В комнате уже 8 игроков.');
       clearTimeout(deadline);
       online++;
-      member = addPlayer(ws, room, level.training && skin !== 'spider' ? 'dash' : skin, online);
+      member = addPlayer(ws, room, level.training && skin !== 'spider' ? 'dash' : skin, online, packet.name);
     });
   }
 
@@ -211,6 +221,7 @@ export function attachRooms(http, getLevel, verify) {
             input.pressAim = null;
           }
           stepPlayer(player.state, input, room.level, TICK, player.skin);
+          updateFinish(room, member, CAPACITY);
           if (!input.presses && input.pressAim === null && input.web === input.webDown) player.ack = input.seq;
         }
       }

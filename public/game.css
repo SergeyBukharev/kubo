@@ -71,6 +71,47 @@ dialog button,dialog a{font-size:16px;min-height:48px;border-radius:14px}
 #list small{display:block;font-size:13px;color:#4d6c83;font-weight:800;margin-top:3px}
 #list #trainingRoom{background:#d9f2ff;border:1px solid #b0dff4;padding:10px 11px}
 #list #trainingRoom[aria-current]{background:#dbf9ad;border-color:#bde781}
+#list #orbitRoom{background:#e7e1ff;border:1px solid #d1c4fa;padding:10px 11px}
+#list #orbitRoom b{background:#483392;color:#a9fffc}
+#list #orbitRoom[aria-current]{background:#dbf9ad;border-color:#bde781}
+#runnerEdit{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:900}
+#runnerEdit input{font:inherit;font-size:16px;padding:8px 12px;color:var(--ink);min-width:0;flex:1;background:#e4eef8;border-radius:12px;border:2px solid transparent;user-select:text;touch-action:auto}
+#runnerEdit input:focus{outline:none;border-color:#397cb2}
+.training #runnerEdit{display:none}
+.orbit #choices{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.orbit #choices button{font-size:clamp(10px,3vw,13px);gap:4px}
+body.orbit #choices button::after{font-size:clamp(9px,2.5vw,11px);min-height:2.3em;overflow-wrap:anywhere}
+body.orbit #choices [data-skin=cat]::after{content:"Время"}
+body.orbit #choices [data-skin=spider]::after{content:"Сеть"}
+#lapMeter{position:absolute;top:calc(var(--top) + 64px);left:50%;translate:-50% 0;display:flex;align-items:center;gap:9px;border-radius:16px;font-size:13px;font-weight:950;padding:6px 12px;white-space:nowrap}
+#lapMeter b{color:var(--lime)}
+#lapMeter{min-height:36px}
+#lapMeter svg{width:20px;height:20px;stroke:#a7fff6;stroke-width:1.7;fill:none}
+#lapMeter[aria-pressed=true]{outline:2px solid var(--lime)}
+#lapMeter em{width:99px;height:7px;border-radius:6px;overflow:hidden;background:#476780}
+#lapMeter i{transform-origin:left;background:#a7fff6;display:block;height:100%}
+#lapMeter span{min-width:32px;text-align:right}
+@media(max-width:860px),(max-height:540px){
+  #lapMeter{top:calc(var(--top) + 52px);font-size:11px;padding:4px 8px;gap:6px}
+  #lapMeter em{width:66px;height:5px}
+}
+@media(max-width:719px){
+  #lapMeter{left:auto;right:var(--right);translate:0 0;top:calc(var(--top) + 54px);height:39px}
+  #lapMeter em{width:clamp(24px,9vw,54px)}
+}
+@media(max-width:480px){
+  #lapMeter{top:calc(var(--top) + 51px);height:36px}
+}
+@media(max-width:389px){
+  #lapMeter em{display:none}
+}
+@media(max-width:355px){
+  .orbit #raceStats{padding-inline:8px}
+  .orbit #raceStats svg{display:none}
+  .orbit #raceStats i{margin:0 1px}
+  .orbit #course #number{font-size:8px;letter-spacing:0}
+  .orbit #choices button{font-size:9px;padding-inline:0}
+}
 #trainingRoom img{border-radius:13px;background:var(--ink);image-rendering:pixelated}
 #trainingRoom span{line-height:1.1}
 #drillStats{font-variant-numeric:tabular-nums}

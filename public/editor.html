@@ -57,6 +57,9 @@
     <symbol id="remove-icon" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m-9 0 1 13q0 2 2 2h6q2 0 2-2l1-13m-8 4v6m4-6v6"/></symbol>
     <symbol id="normal-icon" viewBox="0 0 24 24"><path d="m2 10 10-5 10 5-10 5-10-5v5l10 5 10-5v-5m-10 5v5"/></symbol>
     <symbol id="ghost-icon" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M12 6l4 6-4 6-4-6Z"/></symbol>
+    <symbol id="spikes-icon" viewBox="0 0 24 24"><path d="m2 19 3-11 3 8 4-12 4 12 3-8 3 11H2Z"/></symbol>
+    <symbol id="sweeper-icon" viewBox="0 0 24 24"><path d="m4 17 13-13 3 3-13 13ZM3 10a9 9 0 0 1 7-7M3 6v4h4m14 4a9 9 0 0 1-7 7m7-3v-4h-4"/></symbol>
+    <symbol id="laser-icon" viewBox="0 0 24 24"><path d="M2 7h4v10H2zm16 0h4v10h-4zM6 12h12m-8-8 2 4 2-4m-4 16 2-4 2 4"/></symbol>
     <symbol id="check-icon" viewBox="0 0 24 24"><path d="M5 21V4c5-3 9 3 15 0v10c-6 3-10-3-15 0"/></symbol>
     <symbol id="spring-icon" viewBox="0 0 24 24"><path d="m5 10 7-6 7 6m-14 6 7-6 7 6M4 21h16"/></symbol>
     <symbol id="ice-icon" viewBox="0 0 24 24"><path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M4 11l3-2-1-4m12 14-1-4 3-2M4 13l3 2-1 4M18 5l-1 4 3 2"/></symbol>
@@ -142,6 +145,13 @@
           <button data-type="spring"><svg><use href="#spring-icon"/></svg>Пружина</button>
           <button data-type="ice"><svg><use href="#ice-icon"/></svg>Лёд</button>
           <button data-type="ghost" title="Паук может зацепиться паутиной. Стоять на призраке нельзя."><svg><use href="#ghost-icon"/></svg>Призрак</button>
+          <button data-type="spikes" title="Полоса шипов"><svg><use href="#spikes-icon"/></svg>Шипы</button>
+          <button data-type="sweeper" title="Вращающаяся балка"><svg><use href="#sweeper-icon"/></svg>Балка</button>
+          <button data-type="laser" title="Пульсирующий лазер"><svg><use href="#laser-icon"/></svg>Лазер</button>
+        </div>
+        <div id="obstacle" class="row" hidden>
+          <p id="obstacle-hint" role="status"></p>
+          <button id="clear-obstacle" title="Убрать препятствие" aria-label="Убрать препятствие">Убрать</button>
         </div>
         <p id="fixed" hidden></p>
         <div id="fields">

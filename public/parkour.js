@@ -4,12 +4,52 @@ import {updateJump,launch,cutJump} from './jump.js'
 // step runs on the server, in prediction and in the offline build.
 const RADIUS=.4, HEIGHT=1.75
 export const WALL_CONTACT=.54
-const RUN=9, WALL_RUN=14
+export const WALL_RUN=14, JET_SPEED=20
+const RUN=9, JET_ACCEL=24
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 
-export function resetParkour(p){
+export function resetParkour(p,groundSpeed){
   p.wallRun=false
   p.wallX=p.wallZ=p.wallLock=0
+  // Only touchdown cuts the extra speed. A kick keeps forward momentum.
+  if(groundSpeed){
+    const speed=Math.hypot(p.vx,p.vz)
+    if(speed>groundSpeed){
+      p.vx*=groundSpeed/speed
+      p.vz*=groundSpeed/speed
+    }
+  }
+}
+
+// The wall normal points towards the runner. Thrust follows the tangent,
+// independently of the small correction that keeps the boots on the wall.
+export function runOnWall(p,{nx,nz,gap},x,z,dt,skin='dash'){
+  const sign=Math.sign(nz*x-nx*z)
+  const tx=nz*sign,tz=-nx*sign
+  const along=p.vx*tx+p.vz*tz
+  const speed=skin==='dash' ? clamp(along+JET_ACCEL*dt,WALL_RUN,JET_SPEED) : WALL_RUN
+  const hold=clamp((WALL_CONTACT-gap)*16,-5,5)
+  p.vx=tx*speed+nx*hold
+  p.vz=tz*speed+nz*hold
+  p.yaw=Math.atan2(-tx,-tz)
+  p.wallRun=true
+  p.wallX=nx
+  p.wallZ=nz
+  p.airJumpUsed=false
+  p.grace=0
+}
+
+// Keep the tangent and kick away. A short lock prevents an immediate
+// grab back onto the same face but permits a jump to the opposite wall.
+export function kickOffWall(p,wall,jump){
+  const nx=p.wallRun?p.wallX:wall.nx,nz=p.wallRun?p.wallZ:wall.nz
+  const along=(p.vx*nz-p.vz*nx)*.78
+  p.vx=RUN*nx+along*nz
+  p.vz=RUN*nz-along*nx
+  launch(p,jump+1.2)
+  p.airJumpUsed=false
+  resetParkour(p)
+  p.wallLock=.26
 }
 
 // Choose a face by closeness and direction. Small steering errors on the
@@ -37,7 +77,7 @@ function wallNear(p,x,z,{bounds,platforms}){
 
 // Resolve horizontal axes separately to slide along corners. At 60 Hz a
 // single step is shorter than the runner radius, even at wall speed.
-export function moveInTraining(p,level,dt,x,z,gravity){
+export function moveInTraining(p,level,dt,x,z,gravity,groundSpeed){
   const {minX,maxX,minZ,maxZ,height}=level.bounds
   const nextY=Math.min(height-HEIGHT,p.y+p.vy*dt)
   if(nextY===height-HEIGHT)p.vy=0
@@ -77,7 +117,7 @@ export function moveInTraining(p,level,dt,x,z,gravity){
     p.vy=0
     p.cuttable=false
     p.airJumpUsed=false
-    resetParkour(p)
+    resetParkour(p,groundSpeed)
   }else{
     p.ground=-1
     if(p.wallRun && (p.wallX?p.vz:p.vx)===0){
@@ -87,7 +127,7 @@ export function moveInTraining(p,level,dt,x,z,gravity){
   }
 }
 
-export function stepParkour(p,input,level,dt,gravity,jump){
+export function stepParkour(p,input,level,dt,gravity,jump,skin='dash'){
   let x=Number.isFinite(input.x)?input.x:0,z=Number.isFinite(input.z)?input.z:0
   const length=Math.max(1,Math.hypot(x,z))
   x/=length
@@ -98,24 +138,9 @@ export function stepParkour(p,input,level,dt,gravity,jump){
   p.wallLock=Math.max(0,p.wallLock-dt)
   const wall=!p.grounded&&!p.wallLock&&wallNear(p,x,z,level)
   if(p.buffer>0 && (p.wallRun||wall&&!p.grace)){
-    // Keep the tangent and kick away. The short lock prevents an immediate
-    // grab back onto the same face but permits a jump to the opposite wall.
-    const nx=p.wallRun?p.wallX:wall.nx,nz=p.wallRun?p.wallZ:wall.nz
-    p.vx=nx?9*nx:p.vx*.78
-    p.vz=nz?9*nz:p.vz*.78
-    launch(p,jump+1.2)
-    p.airJumpUsed=false
-    resetParkour(p)
-    p.wallLock=.26
+    kickOffWall(p,wall,jump)
   }else if(wall && !p.buffer){
-    p.wallRun=true
-    p.wallX=wall.nx
-    p.wallZ=wall.nz
-    p.airJumpUsed=false
-    p.grace=0
-    const hold=clamp((WALL_CONTACT-wall.gap)*16,-5,5)
-    p.vx=wall.nx?hold*wall.nx:Math.sign(x)*WALL_RUN
-    p.vz=wall.nz?hold*wall.nz:Math.sign(z)*WALL_RUN
+    runOnWall(p,wall,x,z,dt,skin)
   }else{
     p.wallRun=false
     p.wallX=p.wallZ=0
@@ -129,9 +154,9 @@ export function stepParkour(p,input,level,dt,gravity,jump){
       launch(p,p.airJumpUsed?Math.max(jump,p.vy+1):jump)
     }
   }
-  if(x||z)p.yaw=Math.atan2(p.wallX?0:-x,p.wallZ?0:-z)
+  if(!p.wallRun && (x||z))p.yaw=Math.atan2(-x,-z)
   cutJump(p,input)
   p.vy-=gravity*dt
   if(p.wallRun)p.vy=Math.max(-.55,p.vy)
-  moveInTraining(p,level,dt,x,z,gravity)
+  moveInTraining(p,level,dt,x,z,gravity,skin==='dash'?RUN:undefined)
 }

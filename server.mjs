@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { levels, validateLevel } from './public/levels.js';
 import { training } from './public/training.js';
+import { orbit } from './public/orbit.js';
 import { telegramVerifier } from './server/telegram.mjs';
 import { attachRooms } from './server/rooms.mjs';
 
@@ -70,6 +71,7 @@ function openLevels(dbPath) {
   function get(id) {
     if (typeof id !== 'string') return;
     if (id === '4') return training;
+    if (id === '5') return orbit;
     if (/^[1-3]$/.test(id)) return levels[Number(id) - 1];
     if (!/^[0-9a-f]{10}$/.test(id)) return;
     const row = lookup.get(id);

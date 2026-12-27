@@ -1,5 +1,7 @@
 import {moveInTraining,resetParkour,stepParkour} from './parkour.js'
 import {updateJump,launch,cutJump} from './jump.js'
+import {CIRCUIT,orbitPad,moveOrbit,dashAtWall} from './orbit.js'
+import {hitsObstacle} from './obstacles.js'
 
 export const TICK = 1/60
 export const SPEED = 7
@@ -59,10 +61,11 @@ export function jumpsLeft(p,skin='cat') {
 export function createPlayer(level) {
   const {x, y, z} = level.platforms[0]
   const p={x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
-    coins:[],elapsed:0,started:false,finished:false,falls:0,buffer:0,grace:0,
+    coins:[],elapsed:0,obstacleTime:0,started:false,finished:false,falls:0,buffer:0,grace:0,
     jumpHeld:false,cuttable:false,airJumpUsed:false,thirdJumpUsed:false,paused:false,slow:false,gliding:false,
     webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
-  if(level.training)resetParkour(p)
+  if(level.sphere)Object.assign(p,{laps:0,lapStart:0,lastLap:0})
+  if(level.training||level.sphere)resetParkour(p)
   return p
 }
 
@@ -76,8 +79,9 @@ export function respawn(player, level) {
   Object.assign(player,{x,y,z,vx:0,vy:0,vz:0,yaw:0,ground,grounded:true,grace:0,buffer:0,
     finished:false,jumpHeld:false,cuttable:false,airJumpUsed:false,thirdJumpUsed:false,paused:false})
   clearAbility(player)
-  if(level.training)resetParkour(player)
-  else player.falls++
+  if(level.sphere)player.z-=CIRCUIT*player.laps
+  if(level.training||level.sphere)resetParkour(player)
+  if(!level.training)player.falls++
 }
 
 export function above(x,z,block,margin=0) {
@@ -156,10 +160,15 @@ function blockedInTraining(p,level,target,point) {
 // Three.js by checking its physical bounds, crystal and range in world space.
 export function canAttach(p,level,point) {
   if(!validPoint(point) || point.i===p.ground) return false
-  const b=level.platforms[point.i]
+  let b=level.platforms[point.i]
+  if(level.sphere&&b){
+    if(b.type==='gate'||b.type==='start')return false
+    b=orbitPad(b,p.z)
+  }
   if(!b || !above(point.x,point.z,b,.01)) return false
   if(Math.hypot(point.x-p.x,point.y-p.y,point.z-p.z)>webRange(level)) return false
   const h=point.y-b.y
+  if(level.sphere)return point.y>=-.14&&h<=.3
   if(level.training) {
     // Only the top or a vertical face of a solid can hold the thread.
     if(b.type==='floor'||point.y<-.01||h>.01) return false
@@ -190,7 +199,7 @@ function castWeb(p,level,aim) {
   if(p.webLast!==undefined)return canAttach(p,level,p.webLast) ? p.webLast : null
   const i=selectAnchor(p,level,aim)
   if(i<0)return null
-  const block=level.platforms[i]
+  const block=level.sphere?orbitPad(level.platforms[i],p.z):level.platforms[i]
   return level.training ? {i,x:block.x,y:block.y,z:block.z} : {i,...webPoint(block)}
 }
 
@@ -200,7 +209,8 @@ export function selectAnchor(p,level,aim=p.yaw) {
   const fx=-Math.sin(aim), fz=-Math.cos(aim)
   let target=-1, best=Infinity
   for(let i=0;i<level.platforms.length;i++) {
-    const b=level.platforms[i]
+    const b=level.sphere?orbitPad(level.platforms[i],p.z):level.platforms[i]
+    if(b.type==='gate')continue
     if(i===p.ground || b.type==='floor' || above(p.x,p.z,b)) continue
     const dx=b.x-p.x, dz=b.z-p.z
     const distance=Math.hypot(dx,dz)
@@ -241,7 +251,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   if (level.training) {
     if (skin!=='spider') {
       if (p.webHeld || p.webGlide) clearWeb(p)
-      return stepParkour(p,input,level,dt,GRAVITY,JUMP)
+      return stepParkour(p,input,level,dt,GRAVITY,JUMP,skin)
     }
     resetParkour(p)
   }
@@ -276,16 +286,20 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   }
   if (skin!=='spider') p.webGlide=false
   if (!p.started && (length>.01 || input.jump || p.webTarget>=0)) p.started=true
-  if (p.started) p.elapsed+=elapsed
+  if (p.started){
+    p.elapsed+=elapsed
+    p.obstacleTime+=dt
+  }
 
   const platforms = level.platforms
   const surface = platforms[p.ground]
   // Detach without an impulse or braking. In free flight only deliberate
   // steering can bend the inherited velocity, and gravity still applies.
   const coasting=p.webGlide && !web
-  if (!coasting || (!released && length>.01)) {
+  const wall=level.sphere&&skin==='dash'&&dashAtWall(p,level,x,z,dt,JUMP)
+  if(!wall&&(!coasting || (!released && length>.01))) {
     // A jump off a held thread retains its shorter, deliberately braked arc.
-    const accel = coasting ? 12 : p.webGlide && length<.01 ? 5 : !p.grounded ? 27 : surface?.type==='ice' ? 12 : 55
+    const accel = p.wallLock>0 ? 9 : coasting ? 12 : p.webGlide && length<.01 ? 5 : !p.grounded ? 27 : surface?.type==='ice' ? 12 : 55
     const speed = (coasting ? Math.max(SPEED,Math.hypot(p.vx,p.vz)) : SPEED) / Math.max(1,length)
     const dx = x*speed - p.vx
     const dz = z*speed - p.vz
@@ -326,15 +340,19 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     }
     return
   }
-  p.x+=p.vx*dt
-  p.z+=p.vz*dt
+  if(level.sphere)moveOrbit(p,level,dt)
+  else{
+    p.x+=p.vx*dt
+    p.z+=p.vz*dt
+  }
   p.y+=p.vy*dt
   p.ground=-1
   p.grounded=false
-  let floor=-Infinity
+  let floor=-Infinity,hit=false
   for (let i=0;i<platforms.length;i++) {
-    const block=platforms[i]
-    if (block.type==='ghost') continue
+    const block=level.sphere?orbitPad(platforms[i],oldZ):platforms[i]
+    if (block.type==='ghost'||block.type==='gate') continue
+    if (hitsObstacle(p,block))hit=true
     if (hasCoin(block) && Math.abs(p.y-block.y)<1.65 &&
         (p.x-block.x)**2+(p.z-block.z)**2<1.55 && !p.coins.includes(i)) p.coins.push(i)
     if (block.y>floor && landsOn(p,block,oldX,oldY,oldZ,wasGrounded)) {
@@ -343,7 +361,8 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     }
   }
   if (p.ground>=0) {
-    const block=platforms[p.ground]
+    const block=level.sphere?orbitPad(platforms[p.ground],p.z):platforms[p.ground]
+    if(level.sphere)resetParkour(p,skin==='dash'?SPEED:undefined)
     if(!wasGrounded)seatOnEdge(p,block)
     p.cuttable=false
     p.webTarget=-1
@@ -365,7 +384,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
       p.vx=p.vz=0
     }
   }
-  if (p.y < Math.min(-9,platforms[p.checkpoint].y-8) || p.vy < -25) {
+  if (hit || p.y < Math.min(-9,platforms[p.checkpoint].y-8) || p.vy < -25) {
     const last=p.webLast
     respawn(p,level)
     // Ignore repeats of a held shot at the spawn until the user releases or retargets.

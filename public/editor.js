@@ -16,7 +16,13 @@ import { prepareCourse, inviteNote } from './course-links.js'
 import { owner, library, openLibrary, libraryBack } from './my-levels.js'
 
 const $ = id => document.getElementById(id)
-const types = {start:'Старт', normal:'Обычная', check:'Чекпоинт', spring:'Пружина', ice:'Лёд', ghost:'Призрак', finish:'Финиш'}
+const types = {start:'Старт', normal:'Обычная', check:'Чекпоинт', spring:'Пружина', ice:'Лёд', ghost:'Призрак',
+  spikes:'Шипы', sweeper:'Вращающаяся балка', laser:'Пульсирующий лазер', finish:'Финиш'}
+const obstacleHints = {
+  spikes:'Обойдите шипы по краю или перепрыгните их.',
+  sweeper:'Перепрыгните балку, когда она повернётся к вам.',
+  laser:'Перепрыгните луч или дождитесь, пока он погаснет.'
+}
 const fields = {
   w: ['Ширина, м', 2, 14],
   d: ['Длина, м', 2, 14],
@@ -258,6 +264,8 @@ function refresh(fit = false) {
   $('remove').disabled = items.length <= 3 || fixed
   $('add').disabled = items.length >= 64
   $('types').hidden = fixed
+  $('obstacle').hidden = !obstacleHints[p.type]
+  $('obstacle-hint').textContent = obstacleHints[p.type] ?? ''
   $('fixed').hidden = !fixed
   $('fixed').textContent = types[p.type] + ' · Тип этой платформы закреплён'
   for (const button of $('types').children) {
@@ -287,6 +295,10 @@ $('move-mode').onclick = () => setArrowMode(false)
 for (const arrow of Object.values(arrows)) arrow.button.onclick = () => stepArrow(arrow)
 setArrowMode(false)
 for (const button of $('types').children) button.onclick = () => updatePlatform({type:button.dataset.type})
+$('clear-obstacle').onclick = () => {
+  updatePlatform({type:'normal'})
+  $('types').querySelector('[data-type="normal"]').focus({preventScroll:true})
+}
 document.addEventListener('keydown', event => {
   if (event.target.matches('input, select') || document.querySelector('dialog[open]') || document.body.inert) return
   if ((event.ctrlKey || event.metaKey) && ['KeyZ','KeyY'].includes(event.code)) {
@@ -796,7 +808,7 @@ function createPreview() {
       if (previous?.theme === level.theme && previous.platforms[i] === p) continue
       if (islands[i]) {
         scene.remove(islands[i])
-        islands[i].geometry.dispose()
+        islands[i].traverse(node => node.geometry.dispose())
       }
       if (p) {
         const mesh = platformMesh(p,level.theme,random(13+i))
@@ -910,7 +922,8 @@ function createPreview() {
     const base = course.platforms[active]
     if (position.x === base.x && position.y === base.y && position.z === base.z) return
     if (commitMove) updatePlatform({x:position.x,y:position.y,z:position.z})
-    else previewPosition(base)
+    // A drop onto a spawn point can be rejected by the level validator.
+    if (course.platforms[active] === base) previewPosition(base)
   }
 
   function lift(position) {
@@ -931,9 +944,9 @@ function createPreview() {
     const vertical = event.button === 1 || event.ctrlKey || event.metaKey
     if (document.activeElement.matches('input')) document.activeElement.blur()
     aim(event)
-    const [hit] = ray.intersectObjects(islands,false)
+    const [hit] = ray.intersectObjects(islands,true)
     if (!hit) return
-    const index = hit.object.userData.index
+    const index = hit.object.userData.index ?? hit.object.parent.userData.index
     const position = course.platforms[index]
     plane.constant = -position.y
     const origin = ray.ray.intersectPlane(plane,new THREE.Vector3())

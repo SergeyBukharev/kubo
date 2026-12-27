@@ -7,6 +7,7 @@ import {createWebPicker} from './web-pick.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
 import {createRetroView} from './retro.js'
+import {nearestZ,orbitPad} from './orbit.js'
 
 function shadowTexture(){
   const c=document.createElement('canvas')
@@ -22,12 +23,14 @@ function shadowTexture(){
   stamp.magFilter=T.NearestFilter
   return stamp
 }
-export function createScene(canvas,level,preview=null){
+export function createScene(canvas,level,preview=null,buildOrbit=null){
   const {scene,renderer,fitRaster}=createRetroView(canvas)
   const camera=new T.PerspectiveCamera(57,1,.075,190)
   const shockwave=createShockwave(renderer)
   const meshes=[]
-  const world=level.training?buildTrainingWorld(scene,level,renderer):buildWorld(scene,level,renderer,preview,meshes)
+  const planet=buildOrbit?.(scene,camera,level)
+  const world=planet?.update??(level.training?buildTrainingWorld(scene,level,renderer):buildWorld(scene,level,renderer,preview,meshes))
+  const point3=(out,p)=>planet?planet.project(out,p.x,p.y,p.z):out.copy(p)
   let pick
   const labels=document.querySelector('#labels')
   const runners=new Map()
@@ -44,12 +47,12 @@ export function createScene(canvas,level,preview=null){
   // Input lives in CSS pixels. Picking and feedback must use the last drawn
   // camera, regardless of the resolution of the WebGL framebuffer.
   function screenPoint(point){
-    temp.copy(point).project(camera)
+    point3(temp,point).project(camera)
     return {x:(1+temp.x)*canvas.clientWidth*.5,y:(1-temp.y)*canvas.clientHeight*.5}
   }
   function aim(x,y,assist=0){
     if(!viewer)return null
-    pick??=createWebPicker(camera,level,meshes)
+    pick??=planet?.pick??createWebPicker(camera,level,meshes)
     const hit=pick(viewer,x,y,canvas.clientWidth,canvas.clientHeight,assist)
     if(!hit)return null
     const {point}=hit
@@ -69,14 +72,14 @@ export function createScene(canvas,level,preview=null){
     if(!viewer||reduced)return
     // Shoot toward the pointer even in empty sky. The strand retracts
     // immediately and never pulls the player towards an unrelated island.
-    const depth=temp.copy(viewer).project(camera).z
+    const depth=point3(temp,viewer).project(camera).z
     missEnd.set(x*2/canvas.clientWidth-1,1-y*2/canvas.clientHeight,depth).unproject(camera)
     missEnd.sub(camera.position).multiplyScalar(1.55).add(camera.position)
     missUntil=performance.now()*.001+.22
   }
   const temp=new T.Vector3()
   const start=level.platforms[0]
-  const follow=chaseCamera(camera,level.platforms,level.bounds)
+  const follow=planet?.follow??chaseCamera(camera,level.platforms,level.bounds)
   let tilt=0,yaw=0,zoom=0,worldTime=0
   const fit=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight
@@ -100,7 +103,8 @@ export function createScene(canvas,level,preview=null){
   function boost(p){
     if(reduced)return
     waveAge=0
-    jumpWave.position.set(p.x,p.y-.06,p.z)
+    if(planet)planet.place(jumpWave,temp.set(p.x,p.y-.06,p.z))
+    else jumpWave.position.set(p.x,p.y-.06,p.z)
   }
   sparks.frustumCulled=false
   sparks.count=0
@@ -127,7 +131,7 @@ export function createScene(canvas,level,preview=null){
       if(f.age>f.max){fx.splice(i,1);continue}
       f.x+=dt*f.dx;f.z+=dt*f.dz;f.y+=dt*f.dy
       f.dy-=dt*14
-      part.position.set(f.x,f.y,f.z)
+      point3(part.position,f)
       part.rotation.set(i+f.age*6,1,i+f.age*8)
       part.scale.setScalar(Math.min(1,(f.max-f.age)*5))
       part.updateMatrix()
@@ -135,6 +139,7 @@ export function createScene(canvas,level,preview=null){
       sparks.setColorAt(i,f.color)
     }
     sparks.count=fx.length
+    sparks.visible=!!sparks.count
     if(sparks.count){
       sparks.instanceMatrix.needsUpdate=true
       sparks.instanceColor.needsUpdate=true
@@ -150,9 +155,10 @@ export function createScene(canvas,level,preview=null){
     scene.add(runner.root,blob)
     const web=player.skin==='spider'?[new T.Mesh(thread,silk),new T.Mesh(thread,silk)]:null
     if(web)scene.add(...web)
-    const entity={runner,tag,blob,player,web}
-    runner.root.position.copy(player.state)
-    runner.root.rotation.y=player.state.started?player.state.yaw:Math.PI
+    const pose=planet?new T.Object3D():runner.root
+    const entity={runner,tag,blob,player,web,pose}
+    pose.position.copy(player.state)
+    pose.rotation.y=player.state.started?player.state.yaw:Math.PI
     runners.set(player.id,entity)
     return entity
   }
@@ -178,9 +184,9 @@ export function createScene(canvas,level,preview=null){
     world(worldTime,camera,me.coins,me)
     let slot=0
     landing.visible=false
-    for(const [id,{runner,player,blob,tag,web}] of runners){
+    for(const [id,{runner,player,blob,tag,web,pose}] of runners){
       const mine=id===self,p=mine?me:player.state
-      const {position,rotation}=runner.root
+      const {position,rotation}=pose
       temp.set(p.x,p.y,p.z)
       if(!mine && !p.started && !me.started){
         slot++
@@ -192,7 +198,9 @@ export function createScene(canvas,level,preview=null){
       // Greet the player at the start. The camera and input stay aligned with the course.
       const a=(p.started&&!p.finished?p.yaw:Math.PI)-rotation.y
       rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*17))
-      const overlap=!mine&&Math.hypot(position.x-me.x,position.z-me.z,position.y-me.y)<.68
+      if(planet)planet.place(runner.root,position,rotation.y)
+      const dz=(planet?nearestZ(position.z,me.z):position.z)-me.z
+      const overlap=!mine&&(Math.hypot(position.x-me.x,dz,position.y-me.y)<.68||planet&&Math.abs(dz)>32)
       runner.root.visible=!overlap
       const attached=web&&level.platforms[p.webTarget]
       const hanging=attached?.type==='ghost'&&position.y<p.webPoint.y-1.6
@@ -201,7 +209,8 @@ export function createScene(canvas,level,preview=null){
       if(web){
         const point=attached?p.webPoint:missed?missEnd:null
         if(point){
-          end.copy(point)
+          if(attached)point3(end,point)
+          else end.copy(point)
           if(!web.last||!web.last.equals(end)){
             web.last=end.clone()
             web.start=time
@@ -219,26 +228,30 @@ export function createScene(canvas,level,preview=null){
         }
       }
       let floor=-Infinity,support
-      for(const block of level.platforms)
+      for(const source of level.platforms){
+        const block=planet?orbitPad(source,position.z):source
         if(block.type!=='ghost'&&block.y<=position.y+.21&&block.y>floor&&footOverlap(position.x,position.z,block)){
           floor=block.y
           support=block
         }
+      }
       blob.visible=!overlap&&Number.isFinite(floor)
       if(blob.visible){
         blob.position.set(T.MathUtils.clamp(position.x,support.x-support.w/2,support.x+support.w/2),
           floor+.048,T.MathUtils.clamp(position.z,support.z-support.d/2,support.z+support.d/2))
+        if(planet)planet.place(blob,temp.copy(blob.position).setY(floor+.103))
         blob.scale.setScalar(Math.max(.6,1.09-(position.y-floor)*.09))
         if(mine&&!p.grounded&&position.y-floor>.28){
           landing.visible=true
           landing.position.copy(blob.position)
-          landing.position.y+=.012
+          landing.quaternion.copy(blob.quaternion)
+          landing.translateY(.012)
         }
       }
       tag.hidden=true
       if(!mine&&!overlap){
-        temp.copy(position)
-        temp.y+=2.05
+        if(planet)planet.project(temp,position.x,position.y+2.05,position.z)
+        else temp.copy(position).setY(position.y+2.05)
         temp.project(camera)
         if(Math.abs(temp.x)<1&&Math.abs(temp.y)<1&&Math.abs(temp.z)<1){
           tag.hidden=false
@@ -249,7 +262,7 @@ export function createScene(canvas,level,preview=null){
     particles(dt)
     shockwave.render(scene,camera)
   }
-  return {draw,update,burst,boost,aim,suggest,miss,webRange:webRange(level),get yaw(){return yaw},
+  return {draw,update,burst,boost,aim,suggest,miss,overview:planet?.overview,webRange:webRange(level),get yaw(){return yaw},
     shockwave:shockwave.trigger,get waving(){return shockwave.active},
     orbit(x,y){yaw-=x;tilt=T.MathUtils.clamp(tilt-y*.65,-.24,.79)},
     zoom(delta){zoom=T.MathUtils.clamp(zoom+delta,-2.25,3)},

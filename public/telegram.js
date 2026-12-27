@@ -22,7 +22,7 @@ if(fromTelegram && !window.Telegram?.WebApp) {
 export const telegram=window.Telegram?.WebApp
 export const initData=telegram?.initData||hash.get('tgWebAppData')||''
 const start=query.get('tgWebAppStartParam')||(initial&&telegram?.initDataUnsafe?.start_param)||''
-export const launch=/^([1-4]|[0-9a-f]{10})(?:_([0-9A-Z]{4,10}))?$/.exec(start)
+export const launch=/^([1-5]|[0-9a-f]{10})(?:_([0-9A-Z]{4,10}))?$/.exec(start)
 const supports=v=>telegram?.isVersionAtLeast?.(v)
 
 export function setupTelegram(back) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Color, Group, Vector3 } from 'three';
+import { Box3, Color, Group, Matrix4, Vector3 } from 'three';
 import { createRunner, runnerColors } from '../public/runner.js';
 import { WALL_CONTACT } from '../public/parkour.js';
 
@@ -114,7 +114,7 @@ test('Dash keeps striding along either wall and leans away from it in local spac
     assert.ok(actor.root.getObjectByName('streamer')?.isBone);
     assert.equal(actor.root.getObjectByName('tail'), undefined);
     const state = {grounded:false, wallRun:true, wallX, wallZ, yaw,
-      vx:-12*Math.sin(yaw), vz:-12*Math.cos(yaw)};
+      vx:-20*Math.sin(yaw), vz:-20*Math.cos(yaw)};
     const foot = actor.root.getObjectByName(side === 1 ? 'leftFoot' : 'rightFoot');
     const hip = foot.parent.parent.parent;
     const stride = [];
@@ -133,6 +133,49 @@ test('Dash keeps striding along either wall and leans away from it in local spac
     assert.equal(actor.root.rotation.y, yaw);
     actor.dispose();
   }
+});
+
+test('Dash fires two animated pixel trails from the pack only while running on a wall', () => {
+  const model = createRunner(0, 'dash');
+  const pack = model.root.getObjectByName('jetpack');
+  assert.ok(pack?.isBone);
+  const [body] = model.root.children;
+  const casing = new Box3();
+  const point = new Vector3();
+  const packIndex = body.skeleton.bones.indexOf(pack);
+  model.root.updateMatrixWorld(true);
+  for (let i=0; i<body.geometry.attributes.position.count; i++) {
+    if (body.geometry.attributes.skinIndex.getX(i) !== packIndex) continue;
+    casing.expandByPoint(pack.worldToLocal(body.getVertexPosition(i, point)));
+  }
+  const size = casing.getSize(point);
+  assert.ok(size.x>.5 && size.y>.2 && size.z>.2, 'solid twin engine housing on the back');
+  const state = {grounded:false, wallRun:true, wallX:1, vz:-20};
+  model.animate(1/60, {...state,grounded:true});
+  assert.ok(!pack.getObjectByName('exhaust')?.visible);
+  model.animate(1/60, state);
+  const jets = pack.getObjectByName('exhaust');
+  assert.ok(jets?.visible && jets.isInstancedMesh);
+  const transform = new Matrix4();
+  const sparks = [];
+  for (let i=0; i<jets.count; i++) {
+    jets.getMatrixAt(i,transform);
+    sparks.push(new Vector3().setFromMatrixPosition(transform));
+  }
+  for (const side of [-1,1]) {
+    const trail = sparks.filter(v=>v.x*side>.08);
+    assert.ok(trail.some(v=>Math.abs(v.z-casing.max.z)<.2), 'jet starts at a nozzle');
+    assert.ok(trail.some(v=>v.z>casing.max.z+.6), 'jet extends behind the body');
+  }
+  const first = jets.instanceMatrix.array.slice();
+  model.animate(1/60, state);
+  assert.notDeepEqual(jets.instanceMatrix.array, first);
+  model.animate(1/60, {...state,wallRun:false,vy:10});
+  assert.equal(jets.visible,false);
+  model.animate(1/60, state);
+  assert.equal(pack.getObjectByName('exhaust'),jets);
+  assert.ok(jets.visible);
+  model.dispose();
 });
 
 test('runners spawn with feet on the platform and matching player height', () => {
