@@ -509,7 +509,7 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
   let bank = 0, wing, exhaust;
   let onGround = true, leading = 1, landing = 1;
 
-  function animate(dt, state) {
+  function animate(dt, state, facing=state.yaw||0) {
     const { vx = 0, vy = 0, vz = 0, grounded = true, finished = false } = state;
     const riding = dash && state.wallRun && !grounded && !finished;
     const flying = skin==='human' && state.gliding && !grounded;
@@ -547,7 +547,22 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
     cheer = damp(cheer, finished ? 1 : 0, 11, dt);
     if (spider) {
       cast = damp(cast, state.webTarget >= 0 ? 1 : 0, 32, dt);
-      hang = damp(hang, state.hanging ? 1 : 0, 12, dt);
+      // Let the feet trail the shoulders as tension shifts on a swing.
+      // Apply the tilt in the runner's local frame, including on the globe.
+      let roll=0, pitch=0, lift=0;
+      const anchor=state.webPoint;
+      if(anchor){
+        const x=anchor.x-state.x, z=anchor.z-state.z, y=anchor.y-state.y-1.1;
+        const distance=Math.max(.1,Math.hypot(x,y,z));
+        const tension=1-clamp(((state.webLength||0)-distance)*1.4,0,1);
+        const lean=grounded?0:.54*tension/distance;
+        roll=-(x*cos(facing)-z*sin(facing))*lean;
+        pitch=(x*sin(facing)+z*cos(facing))*lean;
+        lift=clamp(y/distance,0,1);
+      }
+      hip.rotation.z=damp(hip.rotation.z,roll,12,dt);
+      hip.rotation.x=damp(hip.rotation.x,pitch,12,dt);
+      hang = damp(hang,lift,12,dt);
     }
 
     const impact = grounded ? sin(PI * landing) * (1 - air) : 0;
@@ -634,6 +649,8 @@ export function createRunner(colorIndex = 0, skin = 'cat') {
       hip.position.y += Math.abs(bank)*.13;
       tail.rotation.set(.54-.51*run+.13*sin(clock*11), -.64+.16*stride*run, .27*bank);
     } else if (spider) {
+      head.rotation.x-=hip.rotation.x*.32;
+      head.rotation.z-=hip.rotation.z*.35;
       tail.rotation.set(.09*breathe + .15*air, .14*stride*run, .13*celebration*cheer);
     } else if (skin === 'human') {
       if(flying)chest.rotation.set(-.1,0,0);

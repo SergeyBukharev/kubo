@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import WebSocket from 'ws'
-import {createPlayer,stepPlayer,respawn,resetPlayer,selectAnchor,webPoint,TICK,WEB_DROP} from '../public/physics.js'
+import {createPlayer,stepPlayer,respawn,resetPlayer,selectAnchor,webPoint,TICK} from '../public/physics.js'
 import {levels,playableLevel} from '../public/levels.js'
 import {startServer} from '../server.mjs'
 
@@ -74,7 +74,8 @@ test('A jump on the cast frame cannot trigger a second jump when the web is rele
 
 test('Dropping from a stationary ghost anchor adds no launch impulse',()=>{
   const p=createPlayer(level)
-  advance(p,right,135)
+  Object.assign(p,{x:7,y:1,grounded:false,ground:-1})
+  advance(p,{web:true,point:{i:2,x:7,y:4,z:0}},135)
   const {vx,vy,vz}=p
   assert.ok(p.webTarget===2 && Math.hypot(vx,vy,vz)<.01)
   advance(p,{})
@@ -99,7 +100,7 @@ test('A falling spider can hang from a ghost and jump away even after double jum
   Object.assign(p,{y:-1,vy:-9,grounded:false,ground:-1,airJumpUsed:true})
   advance(p,right,100)
   assert.equal(p.webTarget,2)
-  assert.ok(!p.grounded && p.x>6 && p.y>0 && p.y<4 && Math.abs(p.vy)<.1)
+  assert.ok(!p.grounded && p.y<4 && Math.hypot(p.x-7,p.y+1.1-p.webPoint.y)<=p.webLength+.001)
   assert.equal(p.falls,0)
   advance(p,{...cast,jump:true})
   assert.ok(p.vy>8 && p.vz<0 && p.webTarget===-1)
@@ -138,11 +139,15 @@ test('A low ghost can be reached from a wide launch pad',()=>{
   low.platforms[2].x=10
   low.platforms[0].w=14
   const p=createPlayer(low)
-  for(let i=0;i<110;i++) stepPlayer(p,right,low,TICK,'spider')
-  assert.ok(p.webTarget===2 && p.x>9 && p.y<0 && !p.grounded)
+  let passed=false
+  for(let i=0;i<110;i++){
+    stepPlayer(p,right,low,TICK,'spider')
+    if(p.x>10&&p.y<0)passed=true
+  }
+  assert.ok(p.webTarget===2 && passed && !p.grounded)
 })
 
-test('A web pulls upward without accelerating a fall beyond free fall',()=>{
+test('A web cannot accelerate a fall while the chest is below the anchor',()=>{
   const p=createPlayer(level)
   const free={...createPlayer(level),y:2,grounded:false,ground:-1}
   advance(free,{})
@@ -150,7 +155,7 @@ test('A web pulls upward without accelerating a fall beyond free fall',()=>{
   for(let i=0;i<90;i++) {
     const previous=p.vy
     advance(p,right)
-    assert.ok(p.vy>=previous+free.vy-1e-9)
+    if(p.y+1.1<p.webPoint.y)assert.ok(p.vy>=previous+free.vy-1e-9)
   }
 })
 
@@ -163,9 +168,15 @@ test('Every ghost route lets the spider jump off its second anchor onto the main
       const aim=Math.atan2(p.x-b.x,p.z-b.z)
       assert.equal(selectAnchor(p,map,aim),index,course.name)
       stepPlayer(p,{},map,TICK,'spider')
-      for(let i=0;i<95;i++) stepPlayer(p,{web:true,aim},map,TICK,'spider')
+      // Transfer on the first upswing, then jump near the second peak.
+      // Waiting at a fixed coordinate would require a hovering character.
+      const lift=index===first?2:6
+      for(let i=0;i<150;i++){
+        stepPlayer(p,{web:true,aim},map,TICK,'spider')
+        if(p.z<b.z&&p.vy>lift)break
+      }
       assert.equal(p.webTarget,index)
-      assert.ok(Math.hypot(p.x-b.x,p.z-b.z)<.2 && p.y<b.y)
+      assert.ok(p.z<b.z&&p.vy>lift&&p.y<b.y,course.name)
     }
     const landing=map.platforms[3]
     const aim=Math.atan2(p.x-landing.x,p.z-landing.z)
@@ -263,10 +274,10 @@ test('Explicit aim stays in world space and switches to a different point on the
   point.x=6
   assert.deepEqual(p.webPoint,ghost)
   advance(p,{web:true,aim:2,point:ghost},100)
-  assert.ok(Math.hypot(p.x-ghost.x,p.z-ghost.z,p.y-ghost.y+WEB_DROP)<.01)
+  assert.ok(Math.hypot(p.x-ghost.x,p.z-ghost.z,p.y+1.1-ghost.y)<=p.webLength+.001)
   advance(p,{...cast,point},100)
   assert.deepEqual(p.webPoint,point)
-  assert.ok(Math.abs(p.x-point.x)<.01)
+  assert.ok(Math.hypot(p.x-point.x,p.z-point.z,p.y+1.1-point.y)<=p.webLength+.001)
   advance(p,{...cast,point,jump:true})
   advance(p,{...cast,point:{...point}},5)
   assert.equal(p.webTarget,-1)

@@ -86,7 +86,7 @@ function displaySkin(){
     const range=webRange(training)+' м'
     $('drillHelp').hidden=spider
     $('drillHint').querySelector('use').setAttribute('href',spider?'#webIcon':'#jump')
-    $('drillHint').querySelector('span').textContent=spider?'Целься в стену или платформу · '+range:'Беги вперёд и прыгни у стены слева'
+    $('drillHint').querySelector('span').textContent=spider?'Целься выше на стене слева · '+range:'Беги вперёд и прыгни у стены слева'
     $('profile').title=(spider?'Паук':'Дэш')+' · Сменить персонажа'
     $('profile').setAttribute('aria-label',$('profile').title)
   }
@@ -225,8 +225,8 @@ if(practice){
   $('changeSkin').textContent='Персонаж'
   const range=webRange(training)+' м'
   $('choices').querySelector('[data-skin=spider]').dataset.ability='Паутина · '+range
-  $('webHint').firstElementChild.textContent='Удерживай ЛКМ на стене или платформе в пределах '+range+'. Отпусти, чтобы лететь по инерции.'
-  $('webHint').lastElementChild.textContent='Коснись стены или платформы в пределах '+range+'. Для точного выстрела потяни кнопку паутины и отпусти.'
+  $('webHint').firstElementChild.textContent='Зажми ЛКМ на верхней части стены в пределах '+range+'. Раскачивайся клавишами W и S. Отпусти на подъёме.'
+  $('webHint').lastElementChild.textContent='Коснись высокой точки на стене в пределах '+range+'. Раскачивайся стиком. На подъёме нажми кнопку паутины, чтобы отцепиться.'
   $('options').querySelector('p').textContent='Тренировка приостановлена.'
 }
 if(testing){
@@ -489,7 +489,7 @@ function speed(p){
 }
 function drillHud(p){
   const value=speed(p)
-  const action=p.webTarget>=0?'Паутина':p.wallRun?'По стене':!p.grounded?'В воздухе':!p.started?'На старте':value==='0,0'?'На месте':'Бег'
+  const action=p.webTarget>=0?(p.webVault?'Прыжок':'Раскачка'):p.wallRun?'По стене':!p.grounded?'В воздухе':!p.started?'На старте':value==='0,0'?'На месте':'Бег'
   if($('speed').textContent!==value)$('speed').textContent=value
   if($('technique').textContent!==action){
     $('technique').textContent=action

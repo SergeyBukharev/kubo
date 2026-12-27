@@ -24,9 +24,9 @@ try{
   browser=await chromium.launch(options).catch(()=>chromium.launch({...options,channel:'chrome'}))
   for(const [width,height,touch] of [[1152,720,false],[844,390,true],[390,844,true]]){
     const viewport={width,height}
-    const page=await browser.newPage({viewport,hasTouch:touch,isMobile:touch})
+    const page=await browser.newPage({viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:.55})
     page.on('pageerror',e=>errors.push(e.message))
-    page.setDefaultTimeout(12000)
+    page.setDefaultTimeout(30000)
     const shots=[],states=[]
     page.on('websocket',ws=>{
       ws.on('framesent',({payload})=>{const m=JSON.parse(payload);if(m.web)shots.push(m)})
@@ -63,6 +63,7 @@ try{
       assert.equal(shots.length,0,'Sky click must not aim at a different island')
       await page.mouse.move(ghost.x,ghost.y)
       await page.waitForSelector('#reticle[data-state="ready"]')
+      assert.match(await page.textContent('#reticle span'),/Раскачка/)
       await page.screenshot({path:'qa/aim-mouse.png'})
     }
     await cast(ghost)
@@ -71,15 +72,21 @@ try{
     assert.equal(anchor.i,11)
     assert.ok(Math.abs(anchor.x-3.75)<.2&&Math.abs(anchor.z+7)<.65,JSON.stringify(anchor))
     if(!touch)await page.mouse.move(solid.x,solid.y)
-    await until(()=>states.at(-1)?.webTarget===11&&states.at(-1)?.z<(touch?-6.5:-1),'Grip was lost')
+    await until(()=>states.some(p=>p.webTarget===11&&p.z<anchor.z-.4&&p.vy>1),'Missing upswing')
+    await until(()=>states.some(p=>p.webTarget===11&&p.z<anchor.z-.4&&p.vz>1),'Swing did not reverse')
+    assert.ok(states.at(-1)?.webLength>0)
+    if(!touch)await page.screenshot({path:'qa/web-swing.png',scale:'css'})
     assert.ok(shots.every(s=>s.point.x===anchor.x&&s.point.z===anchor.z),'Hover redirected active web')
     if(touch)await page.tap('#leap')
     else await page.mouse.up()
     await until(()=>states.at(-1)?.webTarget===-1,'Jump or mouse-up should detach')
     if(!touch){
-      const released=states.at(-1)
-      assert.ok(released.webGlide&&released.vz<0)
-      await until(()=>states.at(-1).z<released.z-.3,'Mouse release should preserve momentum')
+      const release=states.findIndex((p,i)=>p.webTarget<0&&states[i-1]?.webTarget===11)
+      const before=states[release-1],after=states[release]
+      assert.ok(after.webGlide&&after.webLength===0)
+      // Poses arrive at 20 Hz. At most one pose interval of swing forces
+      // can intervene between the last attached state and the actual release.
+      assert.ok(Math.abs(after.vz-before.vz)<2.5,'Mouse release should preserve momentum')
     }
     await start()
     if(touch){
@@ -127,10 +134,8 @@ try{
       await send('touchEnd')
       await until(()=>states.some(p=>p.webTarget===11),'Releasing drag should choose ghost over solid')
       const lock=shots[0].point
-      await until(()=>{
-        const p=states.at(-1)
-        return p.webTarget===11&&Math.hypot(p.x-lock.x,p.z-lock.z)<.12
-      },'Web was not kept after lifting the finger')
+      await until(()=>states.some(p=>p.webTarget===11&&p.z<lock.z&&p.vy>1),
+        'Web was not kept after lifting the finger')
       assert.ok(Math.abs(lock.x-3.75)<.4,'Reticle selected a different point')
       await page.tap('#web')
       await until(()=>states.at(-1)?.webTarget===-1,'Tap to release anchor')
@@ -147,7 +152,7 @@ try{
       assert.equal(shots.length,n,'Right drag cast a web')
     }
     await page.close()
-    console.log(width+'×'+height,'cast, lock, jump, camera and precision OK')
+    console.log(width+'×'+height,'cast, swing, reversal, release, camera and precision OK')
   }
   assert.deepEqual(errors,[])
 }finally{await browser?.close();await server.close()}

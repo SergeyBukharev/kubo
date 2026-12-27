@@ -5,7 +5,8 @@ import { platformMesh } from './world.js'
 import { generateIslands } from './islands.js'
 import { createReachView } from './reach-view.js'
 import { createDaylight, localHour, previewMinutes } from './daylight.js'
-import { hasCoin, abilityReach, WEB_RANGE, WEB_DROP } from './physics.js'
+import { hasCoin, abilityReach, WEB_RANGE } from './physics.js'
+import { ghostBottom } from './web-swing.js'
 import { createRunner } from './runner.js'
 import { createShockwave } from './shockwave.js'
 import { createRetroView } from './retro.js'
@@ -186,7 +187,7 @@ function remove() {
   commit({level:validateLevel(next) ? {...level, platforms} : next, index}, true)
 }
 
-function distanceHint(previous, p) {
+function distanceHint(previous, p, origin) {
   const label = $('distance')
   label.classList.remove('warn')
   const ghost = p.type === 'ghost'
@@ -197,13 +198,13 @@ function distanceHint(previous, p) {
     return
   }
   if (web) {
-    const launch = previous.y - (previous.type === 'ghost' ? WEB_DROP : 0)
+    const launch = ghostBottom(previous,origin)
     const distance = Math.hypot(previous.x-p.x, previous.z-p.z, launch-p.y)
     const metres = distance.toLocaleString('ru-RU', {maximumFractionDigits:1}) + ' м'
     if(distance>WEB_RANGE){
       label.classList.add('warn')
       label.textContent = 'До цели ' + metres + ' · паутина до ' + WEB_RANGE + ' м'
-    } else label.textContent = ghost ? 'Паутина · ' + metres + '. Стоять нельзя.' : 'От призрака по паутине · ' + metres
+    } else label.textContent = ghost ? 'Паутина · ' + metres + '. Стоять нельзя.' : 'От призрака внизу дуги · ≈ ' + metres
     return
   }
   const gapX = Math.abs(previous.x-p.x) - (previous.w+p.w)/2
@@ -277,7 +278,7 @@ function refresh(fit = false) {
     $(key+'-plus').disabled = p[key] >= max
   }
   updateArrows(p)
-  distanceHint(items[index-1], p)
+  distanceHint(items[index-1], p, items[index-2])
   save()
   preview?.update(level, index, fit)
 }
@@ -558,7 +559,7 @@ function createPreview() {
       scene.add(runner.root)
     }
     updateReach()
-    distanceHint(course.platforms[active-1],course.platforms[active])
+    distanceHint(course.platforms[active-1],course.platforms[active],course.platforms[active-2])
     if (!playerView.enabled && reach.zone.visible) frameZone(reach.zone)
     render()
   }
@@ -709,7 +710,7 @@ function createPreview() {
   function updateReach() {
     const i = playerView.enabled ? 0 : active
     const at = index => index === active && drag ? drag.position : course.platforms[index]
-    reach.update(at(i),i,at(i+1))
+    reach.update(at(i),i,at(i+1),at(i-1))
   }
 
   function frameZone(zone) {
@@ -906,7 +907,7 @@ function createPreview() {
     $('y').value = p.y
     $('z').value = p.z
     updateArrows(p)
-    distanceHint(course.platforms[active-1],p)
+    distanceHint(course.platforms[active-1],p,course.platforms[active-2])
     drawSelection(p)
     render()
   }

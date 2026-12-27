@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { abilityReach, WEB_DROP } from './physics.js'
+import { abilityReach } from './physics.js'
+import { ghostBottom } from './web-swing.js'
 
 const heroes = {
   cat: ['Кот','Замедление времени','#c1fb66'],
@@ -80,10 +81,10 @@ export function createReachView(scene, changeHero) {
   }
 
   let lastMeasure
-  function update(p,index,next) {
+  function update(p,index,next,previous) {
     const ghost = p.type === 'ghost'
     const y = next?.y ?? p.y
-    const rise = y - p.y + (ghost ? WEB_DROP : 0)
+    const rise = y - ghostBottom(p,previous)
     zone.position.set(p.x,y+.06,p.z)
     const key = [skin, index, p.type, p.w, p.d, rise, toggle.getAttribute('aria-pressed')].join(':')
     if (lastMeasure === key) return
@@ -91,7 +92,7 @@ export function createReachView(scene, changeHero) {
     const height = rise === 0 ? 'на той же высоте' : (rise > 0 ? 'выше на ' : 'ниже на ') + metres(Math.abs(rise))
     const info = next ? `Дальность от края №${index+1} по горизонтали. Платформа №${index+2} ${height}.`
       : 'Дальность от края финиша на той же высоте.'
-    $('reach-info').textContent = ghost ? 'На призраке нельзя стоять. Показана дальность паутины из положения в висе.' : info
+    $('reach-info').textContent = ghost ? 'На призраке нельзя стоять. Зона рассчитана для нижней точки дуги. На раскачке дальность меняется.' : info
     const [name,ability,color] = heroes[skin]
     let radius
     for (const button of choices.children) {

@@ -4,6 +4,8 @@ import {buildWorld} from './world.js'
 import {buildTrainingWorld} from './training-world.js'
 import {footOverlap,selectAnchor,webRange,SLOW_RATE} from './physics.js'
 import {createWebPicker} from './web-pick.js'
+import {createStrands} from './web-strands.js'
+import {isVault} from './web-swing.js'
 import {createShockwave} from './shockwave.js'
 import {chaseCamera} from './chase.js'
 import {createRetroView} from './retro.js'
@@ -38,9 +40,6 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
   const shadow=new T.MeshBasicMaterial({map:shadowTexture(),transparent:true,opacity:.72,depthWrite:false})
   const landing=new T.Mesh(new T.RingGeometry(.35,.48,12).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:0xffffd5,side:T.DoubleSide}))
-  const thread=new T.CylinderGeometry(.043,.055,1,5,1,true).rotateX(Math.PI/2).translate(0,0,.5)
-  const silk=new T.MeshBasicMaterial({color:0xeaffff})
-  const end=new T.Vector3()
   const missEnd=new T.Vector3()
   let missUntil=0,viewer
   scene.add(landing)
@@ -57,7 +56,8 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
     if(!hit)return null
     const {point}=hit
     const distance=Math.hypot(point.x-viewer.x,point.y-viewer.y,point.z-viewer.z)
-    return {...hit,...screenPoint(point),distance}
+    const swing=hit.valid&&!isVault(viewer,level.platforms[point.i],point)
+    return {...hit,...screenPoint(point),distance,swing}
   }
   function suggest(){
     const pad=viewer&&level.platforms[selectAnchor(viewer,level,yaw)]
@@ -153,8 +153,8 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
     labels.append(tag)
     const blob=new T.Mesh(disc,shadow)
     scene.add(runner.root,blob)
-    const web=player.skin==='spider'?[new T.Mesh(thread,silk),new T.Mesh(thread,silk)]:null
-    if(web)scene.add(...web)
+    const web=player.skin==='spider'?createStrands(runner,planet,reduced):null
+    if(web)scene.add(web.mesh)
     const pose=planet?new T.Object3D():runner.root
     const entity={runner,tag,blob,player,web,pose}
     pose.position.copy(player.state)
@@ -165,7 +165,7 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
   function update(players){
     for(const [id,entity] of runners)if(!players.some(p=>p.id===id&&p.skin===entity.player.skin)){
       entity.runner.dispose()
-      if(entity.web)scene.remove(...entity.web)
+      entity.web?.dispose()
       scene.remove(entity.blob)
       entity.tag.remove()
       runners.delete(id)
@@ -203,29 +203,11 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
       const overlap=!mine&&(Math.hypot(position.x-me.x,dz,position.y-me.y)<.68||planet&&Math.abs(dz)>32)
       runner.root.visible=!overlap
       const attached=web&&level.platforms[p.webTarget]
-      const hanging=attached?.type==='ghost'&&position.y<p.webPoint.y-1.6
       const missed=web&&mine&&!attached&&missUntil>time
-      if(!overlap)runner.animate(p.paused?0:dt*(p.slow?SLOW_RATE:1),hanging?{...p,hanging}:missed?{...p,webTarget:0}:p)
+      if(!overlap)runner.animate(p.paused?0:dt*(p.slow?SLOW_RATE:1),missed?{...p,webTarget:0}:p,rotation.y)
       if(web){
         const point=attached?p.webPoint:missed?missEnd:null
-        if(point){
-          if(attached)point3(end,point)
-          else end.copy(point)
-          if(!web.last||!web.last.equals(end)){
-            web.last=end.clone()
-            web.start=time
-          }
-        }else web.last=null
-        const length=missed?Math.max(0,1-Math.abs(missUntil-time-.11)/.11)
-          :!point||reduced?1:Math.min(1,.18+(time-web.start)*10)
-        for(let side=0;side<2;side++){
-          const line=web[side]
-          line.visible=!overlap&&!!point
-          if(!line.visible)continue
-          runner.webHand(line.position,side)
-          line.scale.z=line.position.distanceTo(end)*length
-          line.lookAt(end)
-        }
+        web.update(position,p,overlap?null:point,time,missed?missUntil-time:0)
       }
       let floor=-Infinity,support
       for(const source of level.platforms){

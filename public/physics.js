@@ -2,6 +2,7 @@ import {moveInTraining,resetParkour,stepParkour} from './parkour.js'
 import {updateJump,launch,cutJump} from './jump.js'
 import {CIRCUIT,orbitPad,moveOrbit,dashAtWall} from './orbit.js'
 import {hitsObstacle} from './obstacles.js'
+import {detachWeb,catchWeb,swing} from './web-swing.js'
 
 export const TICK = 1/60
 export const SPEED = 7
@@ -14,8 +15,6 @@ const FOOT_RADIUS = .40
 const LIP_HEIGHT = .14
 export const WEB_RANGE = 28
 export const webRange = () => WEB_RANGE
-export const WEB_DROP = 2.65
-const WEB_SPEED = 13
 
 // Same semi-implicit integration as stepPlayer. Estimate from the lip of a
 // platform at full speed without coyote time, a second jump or foot overlap.
@@ -63,7 +62,8 @@ export function createPlayer(level) {
   const p={x,y,z,vx:0,vy:0,vz:0,yaw:0,grounded:true,ground:0,checkpoint:0,
     coins:[],elapsed:0,obstacleTime:0,started:false,finished:false,falls:0,buffer:0,grace:0,
     jumpHeld:false,cuttable:false,airJumpUsed:false,thirdJumpUsed:false,paused:false,slow:false,gliding:false,
-    webTarget:-1,webPoint:null,webLast:undefined,webHeld:false,webGlide:false}
+    webLast:undefined,webHeld:false,webGlide:false}
+  detachWeb(p)
   if(level.sphere)Object.assign(p,{laps:0,lapStart:0,lastLap:0})
   if(level.training||level.sphere)resetParkour(p)
   return p
@@ -124,8 +124,7 @@ export function webPoint({x,y,z}) {
 }
 
 export function clearWeb(p) {
-  p.webTarget=-1
-  p.webPoint=null
+  detachWeb(p)
   p.webLast=undefined
   p.webHeld=p.webGlide=false
 }
@@ -225,23 +224,14 @@ export function selectAnchor(p,level,aim=p.yaw) {
   return target
 }
 
-function pullWeb(p,block,cast,dt) {
-  const dx=p.webPoint.x-p.x, dz=p.webPoint.z-p.z
-  const distance=Math.hypot(dx,dz)
-  const rate=Math.min(7,WEB_SPEED/(distance||1))
-  p.vx=dx*rate
-  p.vz=dz*rate
-  if(distance>.1) p.yaw=Math.atan2(-dx,-dz)
-  if(cast) p.vy=Math.max(p.vy,8.8)
-  // Keep a ballistic arc above the gap. Reel up from below a solid ledge,
-  // but let a spider on a ghost hang by the thread under its top.
-  const stop=block.type==='ghost' ? (p.webLast?.y??block.y)-WEB_DROP
-    : block.y+(p.y<block.y ? .5 : -.25)
-  const height=stop+Math.min(1.5,distance*.35)
-  const vertical=Math.max(-WEB_SPEED,Math.min(JUMP,(height-p.y)*5))
-  // The thread can lift the runner, but only gravity can pull them down.
-  const change=(vertical-p.vy)*Math.min(1,dt*14)
-  p.vy+=Math.max(-GRAVITY*dt,change)
+function landWeb(p,length,level){
+  // A low pass can brush the practice floor or the globe while the
+  // anchor is still well above the runner. Let the line take the load.
+  if(!p.webVault&&p.webPoint&&p.webPoint.y>p.y+2.55&&
+      (level.sphere||level.training)&&p.ground!==p.webTarget)return
+  if(p.webVault&&length<.01)p.vx=p.vz=0
+  detachWeb(p)
+  p.webGlide=false
 }
 
 // The horizontal controller approaches the requested velocity at a bounded rate.
@@ -277,12 +267,13 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   // Remember a shot even if a simultaneous jump takes priority over it.
   if(cast)p.webLast=copyWebPoint(input.point)
   if (!web || kick) {
-    p.webTarget=-1
-    p.webPoint=null
+    if(p.webTarget>=0)detachWeb(p)
     if(!web)p.webLast=undefined
   } else if (cast) {
+    detachWeb(p)
     p.webPoint=castWeb(p,level,aim)
     p.webTarget=p.webPoint?.i??-1
+    if(p.webTarget>=0)catchWeb(p,level,GRAVITY,dt)
   }
   if (skin!=='spider') p.webGlide=false
   if (!p.started && (length>.01 || input.jump || p.webTarget>=0)) p.started=true
@@ -297,7 +288,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   // steering can bend the inherited velocity, and gravity still applies.
   const coasting=p.webGlide && !web
   const wall=level.sphere&&skin==='dash'&&dashAtWall(p,level,x,z,dt,JUMP)
-  if(!wall&&(!coasting || (!released && length>.01))) {
+  if(p.webTarget<0&&!wall&&(!coasting || (!released && length>.01))) {
     // A jump off a held thread retains its shorter, deliberately braked arc.
     const accel = p.wallLock>0 ? 9 : coasting ? 12 : p.webGlide && length<.01 ? 5 : !p.grounded ? 27 : surface?.type==='ice' ? 12 : 55
     const speed = (coasting ? Math.max(SPEED,Math.hypot(p.vx,p.vz)) : SPEED) / Math.max(1,length)
@@ -325,7 +316,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     p.webGlide=true
     p.cuttable=false
     p.buffer=p.grace=0
-    pullWeb(p,platforms[p.webTarget],cast,dt)
+    swing(p,level,x,z,dt,GRAVITY)
   } else {
     cutJump(p,input)
     p.vy=fall(p.vy,dt,p.gliding)
@@ -333,11 +324,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
   if(level.training) {
     // Reuse the spider's full flight controls with the hall's solid walls.
     moveInTraining(p,level,dt,x,z,GRAVITY)
-    if(p.grounded){
-      p.webTarget=-1
-      p.webPoint=null
-      p.webGlide=false
-    }
+    if(p.grounded&&p.webGlide)landWeb(p,length,level)
     return
   }
   if(level.sphere)moveOrbit(p,level,dt)
@@ -365,9 +352,7 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
     if(level.sphere)resetParkour(p,skin==='dash'?SPEED:undefined)
     if(!wasGrounded)seatOnEdge(p,block)
     p.cuttable=false
-    p.webTarget=-1
-    p.webPoint=null
-    p.webGlide=false
+    if(p.webGlide)landWeb(p,length,level)
     p.gliding=false
     p.airJumpUsed=p.thirdJumpUsed=false
     p.grounded=true
@@ -384,7 +369,11 @@ export function stepPlayer(p, input, level, dt, skin='cat') {
       p.vx=p.vz=0
     }
   }
-  if (hit || p.y < Math.min(-9,platforms[p.checkpoint].y-8) || p.vy < -25) {
+  // Long arcs can pass below the usual fall plane. Do not interrupt a live
+  // swing or its upward release, but never latch from below the kill plane.
+  const below=p.y<Math.min(-9,platforms[p.checkpoint].y-8)
+  const recovering=p.webGlide&&!cast&&(p.webTarget>=0||p.vy>0)
+  if (hit || (below&&!recovering) || p.vy < -25) {
     const last=p.webLast
     respawn(p,level)
     // Ignore repeats of a held shot at the spawn until the user releases or retargets.

@@ -24,7 +24,7 @@ export function webAim(scene,canvas,button){
     const hit=scene.aim(x,y,assist)
     const status=hit?.valid?'ready':hit?'blocked':'empty'
     const px=assist&&hit?.valid?hit.x:x,py=assist&&hit?.valid?hit.y:y
-    const note=hit?.valid ? hit.distance.toFixed(1).replace('.',',')+' м'
+    const note=hit?.valid ? (hit.swing?'Раскачка · ':'')+hit.distance.toFixed(1).replace('.',',')+' м'
       :hit?.distance>scene.webRange?'Далеко':drag?'Нет цели':''
     mark.style.transform='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0)'
     mark.dataset.state=status
