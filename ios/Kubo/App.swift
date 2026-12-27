@@ -15,6 +15,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = controller
         self.window = window
         window.makeKeyAndVisible()
+        #if targetEnvironment(simulator)
+        // An external openurl displays an iOS confirmation sheet in CI.
+        if ProcessInfo.processInfo.arguments.contains("--preview-room") {
+            controller.open(Assets.home.appendingPathComponent("room.html"))
+            return
+        }
+        #endif
         controller.open(connectionOptions.urlContexts.first?.url)
     }
 

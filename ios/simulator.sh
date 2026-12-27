@@ -17,6 +17,11 @@ xcrun simctl install "$device" "$tmp/Kubo.app"
 xcrun simctl launch "$device" site.buharev.kubo
 sleep 10
 xcrun simctl io "$device" screenshot ios/out/level.png
-xcrun simctl openurl "$device" 'kubo://localhost/room.html'
-sleep 6
+xcrun simctl terminate "$device" site.buharev.kubo
+xcrun simctl launch "$device" site.buharev.kubo --preview-room
+sleep 12
 xcrun simctl io "$device" screenshot ios/out/room.png
+if cmp -s ios/out/level.png ios/out/room.png; then
+  echo "The room and course did not produce distinct screens." >&2
+  exit 1
+fi
