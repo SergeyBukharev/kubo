@@ -27,12 +27,16 @@
   <meta name="twitter:image:alt" content="KUBO Sky Run. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" sizes="48x48" href="./kubo-48.png" type="image/png">
+  <link rel="preload" href="./vendor/fonts/nunito-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./vendor/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./loading.css">
   <link rel="stylesheet" href="./finish.css">
   <link rel="stylesheet" href="./library.css">
-  <link rel="modulepreload" href="./chunk-QZXSOCQI.js"><link rel="modulepreload" href="./chunk-ZYZOOE7A.js"><link rel="modulepreload" href="./chunk-P57YNCLW.js">
-  <script type="module" src="./game.js"></script>
+  <link rel="modulepreload" href="./chunk-XQHZK7MH.js"><link rel="modulepreload" href="./chunk-5EOZACUU.js"><link rel="modulepreload" href="./chunk-YN4ZMFDM.js"><link rel="modulepreload" href="./chunk-E7MIT42W.js"><link rel="modulepreload" href="./chunk-56HT56ZE.js"><link rel="modulepreload" href="./chunk-RP43Y7WS.js">
+  <link rel="modulepreload" href="./game.js">
+  <script type="module" src="./start.js"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,7 +57,60 @@
     <symbol id="share" viewBox="0 0 24 24"><path d="M12 4v11m-5-6 5-5 5 5M4 14v6h16v-6"/></symbol>
     <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
   </svg>
-  <main id="game">
+  <div id="loading" aria-label="Загрузка трассы">
+    <div class="loadContent">
+      <div class="loadBrand">KUBO <b>SKY RUN</b></div>
+      <svg class="loadArt" aria-hidden="true" viewBox="0 0 144 68" shape-rendering="crispEdges">
+        <defs>
+          <g id="loadCoin">
+            <path fill="#a84b26" fill-rule="evenodd" d="M-4-8H4V-6H7V-3H8V4H7V7H4V9H-4V7H-7V4H-8V-3H-7V-6H-4ZM-3-4V-2H-4V3H-3V5H3V3H4V-2H3V-4Z"/>
+            <path fill="#ffb423" fill-rule="evenodd" d="M-4-8H4V-6H6V-4H8V3H6V6H4V7H-4V6H-6V3H-8V-4H-6V-6H-4ZM-3-5V-3H-5V2H-3V4H3V2H5V-3H3V-5Z"/>
+            <path fill="#fff076" d="M-4-8H4V-6H-3V-5H-5V-3H-6V1H-8V-4H-6V-6H-4ZM3 3H6V5H3V6H-2V4H3Z"/>
+            <path fill="white" d="M-5-10H-3V-7H0V-5H-3V-2H-5V-5H-8V-7H-5Z"/>
+          </g>
+          <path id="loadStar" d="M-1-4H1V-1H3V1H1V4H-1V1H-3V-1H-1Z"/>
+        </defs>
+        <g class="loadRings">
+          <use href="#loadCoin" x="27" y="31"/>
+          <use href="#loadCoin" x="117" y="21"/>
+        </g>
+        <g fill="#fff3a5" class="loadGlimmer">
+          <use href="#loadStar" x="42" y="12"/>
+          <use href="#loadStar" x="103" y="38"/>
+          <path d="M8 21h2v2H8zm31 21h2v2h-2zm85-41h2v2h-2zm9 30h2v2h-2z"/>
+        </g>
+        <g class="loadIsland">
+          <path fill="#3d235a" d="M47 47H97V53H94V56H89V61H80V64H75V67H67V63H60V61H54V56H50V53H47Z"/>
+          <path fill="#9a4850" d="M50 49H94V54H88V57H80V59H76V62H68V60H61V57H55V53H50Z"/>
+          <path fill="#ed874e" d="M51 48H86V53H80V55H75V53H61V56H57V53H51ZM63 57h4v2h-4Z"/>
+          <path fill="#178d63" d="M45 46H99V50H96V52H88V54H84V51H68V54H64V51H48V50H45Z"/>
+          <path fill="#7fd834" d="M45 45H48V43H96V45H99V48H94V49H86V48H58V50H54V48H45Z"/>
+          <path fill="#cdff60" d="M48 43H51V42H93V43H96V45H98V46H46V45H48ZM53 39h2v3h-2zm36 1h2v2h-2z"/>
+          <path fill="#579c39" d="M61 44H83V46H61Z"/>
+          <path fill="#845375" d="M43 55h4v4h-4zm53 3h3v3h-3zm-6 6h2v2h-2z"/>
+        </g>
+        <g class="loadCat">
+          <path fill="#ff4a55" d="M65 25H55V23H44V26H49V28H43V30H54V28H65Z"/>
+          <path fill="#a9304c" d="M54 28H63V30H54ZM44 29H54V31H44Z"/>
+          <path fill="#412855" d="M63 23H81V26H86V24H93V31H90V33H82V39H78V42H71V38H67V40H59V38H56V30H59V27H63Z"/>
+          <path fill="#ffe7d0" d="M58 32H65V38H59V37H58ZM73 36H80V38H78V40H73ZM87 26H91V30H87Z"/>
+          <path fill="#087171" d="M61 28H67V26H80V28H86V32H81V37H68V34H64V32H59V30H61Z"/>
+          <path fill="#23b5a2" d="M66 28H80V33H69V31H66ZM81 28H85V30H81Z"/>
+          <path fill="#ff414d" d="M65 24H82V28H77V29H68V28H65ZM75 31h4v2h-4z"/>
+          <path fill="#45264b" d="M57 4H62V6H65V8H78V6H81V4H86V15H88V22H85V25H81V27H63V25H59V23H56V15H57Z"/>
+          <path fill="#ffdfbb" d="M59 6H62V8H65V10H79V8H82V6H84V15H86V21H83V24H79V25H64V24H60V21H58V15H59Z"/>
+          <path fill="#fff3df" d="M59 6H61V9H65V10H79V8H82V6H84V16H85V20H82V22H62V21H59Z"/>
+          <path fill="#ff9992" d="M60 9H62V11H64V13H60ZM82 9H83V13H79V11H82ZM60 19H64V21H60ZM80 19H84V21H80Z"/>
+          <path fill="#40213f" d="M64 15H67V19H64ZM77 15H80V19H77ZM69 19H70V20H71V19H73V20H74V19H75V21H73V20H71V21H69Z"/>
+        </g>
+      </svg>
+      <strong id="loadTitle" dir="auto">Загрузка трассы</strong>
+      <div class="loadTrack" role="progressbar" aria-label="Загружено" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="loadInfo" role="status"><span id="loadStep">Загружаем игру…</span><b id="loadRemaining">Осталось 100%</b></div>
+    </div>
+    <a class="loadRetry" href="">Перезагрузить</a>
+  </div>
+  <main id="game" inert>
     <canvas id="view" aria-label="Трёхмерная трасса"></canvas>
     <div id="labels" aria-hidden="true"></div>
     <div id="reticle" hidden aria-hidden="true">
