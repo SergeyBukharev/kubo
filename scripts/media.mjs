@@ -12,9 +12,10 @@ try{
     ['mobile','/',410,845,true,21,'rabbit'],
     ['spider','/',844,390,true,15,'spider'],
     ['training','/?level=4',1280,720,false,13,'cat'],
+    ['orbit','/?level=5',1120,720,true,19,'cat'],
     ['game','/',1440,810,false,13,'cat'],
     ['editor','/editor.html',1440,810,false,18,'cat'],
-    ['ice','/?level=2',1280,720,false,10,'human'],
+    ['ice','/?level=2',1280,720,false,18,'human'],
     ['canyon','/?level=3',1280,720,false,17,'rabbit']
   ]){
     if(process.argv.length>2&&!process.argv.includes(name))continue

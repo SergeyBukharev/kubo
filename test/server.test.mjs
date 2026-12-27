@@ -67,7 +67,7 @@ async function connect(url, overrides = {}) {
 test('Training supports Dash and Spider together, independent of race skins',async t=>{
   const url=await serve(t)
   const {level}=await fetch(url+'/api/levels/4').then(r=>r.json())
-  assert.equal(level?.name,'Тестовая комната с платформами')
+  assert.equal(level?.name,'Уровень 4')
   assert.equal(level.training,true)
   const a=await connect(url,{level:'4',skin:'spider',room:'WALL'})
   const b=await connect(url,{level:'4',skin:'dash',room:'WALL'})

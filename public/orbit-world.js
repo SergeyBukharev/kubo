@@ -56,27 +56,52 @@ function sky(scene,rng){
     fragmentShader:`varying vec3 dir;void main(){
       vec3 v=normalize(dir);
       float a=v.x*.9+v.y*.42+sin(v.z*5.)*.08;
-      vec3 sky=mix(vec3(.012,.008,.085),vec3(.12,.065,.44),max(0.,1.-abs(a)));
-      sky+=vec3(.20,.056,.16)*pow(max(0.,1.-abs(a-.22)),6.);
+      vec3 sky=mix(vec3(.025,.014,.09),vec3(.17,.075,.35),max(0.,1.-abs(a)));
+      sky+=vec3(.32,.095,.105)*pow(max(0.,1.-abs(a-.3)),5.);
+      sky+=vec3(.08,.04,.12)*pow(max(0.,1.-abs(a+.34)),8.);
       gl_FragColor=vec4(sky,1.);}`
   }))
   dome.frustumCulled=false
   scene.add(dome)
-  const stars=[]
+  const stars=[],shine=[],brightness=random(419)
   for(let i=0;i<1600;i++){
     const a=rng()*PI*2,y=rng()*2-1,r=Math.sqrt(1-y*y)
     stars.push(91*r*cos(a),91*y,91*r*sin(a))
+    shine.push(brightness())
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(stars,3))
-  scene.add(new T.Points(g,new T.PointsMaterial({size:1.45,sizeAttenuation:false,color:0xfff4ff})))
+  g.setAttribute('shine',new T.Float32BufferAttribute(shine,1))
+  // Distant pinpricks and occasional four-point stars on the same pixel grid.
+  scene.add(new T.Points(g,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute float shine;
+      varying float light;
+      void main(){
+        light=shine;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=shine>.945?5.:1.;
+      }`,
+    fragmentShader:`
+      varying float light;
+      void main(){
+        vec3 tint=mix(vec3(.46,.52,1.),vec3(1.,.69,.31),light);
+        float alpha=.23+.68*light;
+        if(light>.945){
+          vec2 p=abs(gl_PointCoord-.5);
+          alpha=(1.-smoothstep(.05,.51,p.x+p.y))*(1.-smoothstep(.03,.15,min(p.x,p.y)));
+        }
+        gl_FragColor=vec4(tint,alpha);
+      }`
+  })))
   const orbs=new Batch()
   const sphere=new T.IcosahedronGeometry(1,1),ring=new T.TorusGeometry(1,.055,3,20)
-  for(const [x,y,z,r,c] of [[-24,-11,-51,6.5,0xff9377],[23,-6,-49,3.9,0x99d3ff],
-    [-18,-65,-18,7,0x78f3dd],[23,-41,47,10,0xffb145],[-27,32,36,6,0xc18fff]]){
+  for(const [x,y,z,r,c] of [[-24,-11,-51,6.5,0xffad84],[23,-6,-49,3.9,0xbab5ff],
+    [-18,-65,-18,7,0x8ce8d8],[23,-41,47,10,0xffb657],[-27,32,36,6,0xf396bd]]){
     orbs.add(sphere,c,x,y,z,r,r,r)
     orbs.add(ring,0xffebba,x,y,z,1.66*r,1.66*r,1.66*r,0,.32,1.24)
-    orbs.add(ring,0xefa1ff,x,y,z,1.98*r,1.98*r,1.98*r,0,.32,1.24)
+    orbs.add(ring,0xffa7c4,x,y,z,1.98*r,1.98*r,1.98*r,0,.32,1.24)
   }
   const planets=orbs.mesh()
   planets.scale.setScalar(1.6)
@@ -85,7 +110,7 @@ function sky(scene,rng){
 
 function planet(scene,rng){
   const globe=new T.Mesh(new T.SphereGeometry(RADIUS-.25,36,21),
-    new T.MeshLambertMaterial({color:0x168aba,flatShading:true}))
+    new T.MeshLambertMaterial({color:0x5365a1,flatShading:true}))
   globe.position.y=-RADIUS
   scene.add(globe)
   const road=new Batch(),groves=new Batch()
@@ -93,14 +118,14 @@ function planet(scene,rng){
   const trunk=new T.CylinderGeometry(.16,.21,1.6,4,1,true)
   for(let i=0;i<60;i++){
     const z=-i*2-1
-    strip(road,0,0,z,12,2,i%2?0x4470a9:0x426ba1)
+    strip(road,0,0,z,12,2,i%2?0x5e5f9a:0x595a93)
     for(const s of [-1,1]){
-      strip(road,8.5*s,0,z,5,2,i%2?0x29b8a9:0x32bfa7)
-      strip(road,6*s,.04,z,.43,2,i%2?0xff675f:0xfff0b3)
-      strip(road,10.85*s,.035,z,.26,2,0x8effdb)
-      strip(road,1.25*s,.03,z,.10,1.18,0x80daf6)
+      strip(road,8.5*s,0,z,5,2,i%2?0x53a4a3:0x5dac9f)
+      strip(road,6*s,.04,z,.43,2,i%2?0xff866c:0xffedb0)
+      strip(road,10.85*s,.035,z,.26,2,0xffc491)
+      strip(road,1.25*s,.03,z,.10,1.18,0xffceae)
       const x=s*(12.2+rng()*6),k=.6+rng()*1.2
-      groves.ball(0x116b9c,x,.05,z,1.6*k,.9*k,1.9*k)
+      groves.ball(0x415386,x,.05,z,1.6*k,.9*k,1.9*k)
       if(i%2){
         groves.add(trunk,0x173d77,x,.8,z,1,1,1)
         groves.cyl(i%3?0x17ae89:0xd45091,x,1.8,z,0,.88*k,2.4*k,5)
@@ -108,11 +133,11 @@ function planet(scene,rng){
       }
       if(i%3===1){
         groves.box(0x1a325f,s*10.8,.6,z,.3,1.2,.3)
-        road.box(0x9dfff4,s*10.8,1.22,z,.42,.26,.42)
+        road.box(0xffdd8a,s*10.8,1.22,z,.42,.34,.42)
       }
     }
     if(i%3===1)arrow(road,0,.045,z,0x97faff)
-    for(let j=0;j<4;j++)strip(road,(rng()-.5)*11,.03,z+rng(),.15+rng()*.33,.14,0x527fb1)
+    for(let j=0;j<4;j++)strip(road,(rng()-.5)*11,.03,z+rng(),.15+rng()*.33,.14,0x776ca9)
   }
   // The start arch doubles as the lap line. Three colour-coded splits.
   for(let i=0;i<4;i++){
@@ -181,8 +206,8 @@ function platform(p,index){
 
 export function buildOrbit(scene,camera,level){
   const rng=random(85)
-  scene.add(new T.HemisphereLight(0xfff6ff,0xb0bbff,2.17))
-  const sun=new T.DirectionalLight(0xffdfb4,2.1)
+  scene.add(new T.HemisphereLight(0xffe6ef,0xcab7ff,2.24))
+  const sun=new T.DirectionalLight(0xffd49e,1.95)
   sun.position.set(-10,16,8)
   scene.add(sun)
   sky(scene,rng)

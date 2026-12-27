@@ -34,6 +34,8 @@ const recordKey='best.'+(mapToken||levelId)
 let room=testing?newRoom():query.get('room')?.toUpperCase()||launch?.[2]||'OPEN'
 const automatic=room==='OPEN'
 const builtIn=/^[1-3]$/.test(levelId)
+const campaign=[...levels,training,orbit]
+const numbered=builtIn||practice||sphere
 const panel=$('panel')
 let level,scene,inputs,self,me,ws,connected=false,failed=false,screen='',toastTimer,ranking=[]
 let frame=0,expect=0,sequence=0,lastSent=0,previous={},pending=[],residue=0,auth,waitFor=0
@@ -88,7 +90,7 @@ function displaySkin(){
     const range=webRange(training)+' м'
     $('drillHelp').hidden=spider
     $('drillHint').querySelector('use').setAttribute('href',spider?'#webIcon':'#jump')
-    $('drillHint').querySelector('span').textContent=spider?'Целься выше на стене слева · '+range:'Беги вперёд и прыгни у стены слева'
+    $('drillHint').querySelector('span').textContent=spider?'Целься выше на стене слева · '+range:'Прыгай у левой стены и беги к флагу'
     $('profile').title=(spider?'Паук':'Дэш')+' · Сменить персонажа'
     $('profile').setAttribute('aria-label',$('profile').title)
   }
@@ -115,6 +117,8 @@ function close(){
 }
 function show(id,title){
   screen=id
+  panel.classList.toggle('mapOpen',id==='courses')
+  $('mapProgress').hidden=id!=='courses'
   inputs?.clear()
   if(connected&&!panel.open&&!auth?.finished&&id!=='results'){
     stopInput()
@@ -127,7 +131,7 @@ function show(id,title){
   if(id==='friends')friends()
   panel.scrollTop=0
   if(id==='results')showFireworks()
-  else scene?.shockwave(panel)
+  else if(id!=='courses')scene?.shockwave(panel)
 }
 function fail(reason){
   failed=true
@@ -231,7 +235,7 @@ if(practice){
   $('choices').querySelector('[data-skin=spider]').dataset.ability='Паутина · '+range
   $('webHint').firstElementChild.textContent='Зажми ЛКМ на верхней части стены в пределах '+range+'. Раскачивайся клавишами W и S. Отпусти на подъёме.'
   $('webHint').lastElementChild.textContent='Коснись высокой точки на стене в пределах '+range+'. Раскачивайся стиком. На подъёме нажми кнопку паутины, чтобы отцепиться.'
-  $('options').querySelector('p').textContent='Тренировка приостановлена.'
+  $('options').querySelector('p').textContent='Приземлись на платформу с золотым флагом. После финиша можно продолжать тренировку.'
 }
 if(testing){
   $('editor').href=$('tool').href=editorURL
@@ -273,36 +277,51 @@ $('fullscreen').onclick=async()=>{
     else await document.documentElement.requestFullscreen()
   }catch{toast('Полный экран недоступен')}
 }
+// A recorded finish is also a completion, including best times from older versions.
+function record(id){
+  const seconds=Number(localGet('best.'+id))
+  return Number.isFinite(seconds)&&seconds>0?seconds:0
+}
+function updateCourse(){
+  if(!numbered||testing)return
+  const done=!!record(levelId)
+  $('number').textContent=done?'✓ Пройден':'Карта'
+  $('course').setAttribute('aria-label',level.name+(done?', пройден':'')+'. Карта уровней')
+}
+function saveTime(seconds){
+  const previous=Number(localGet(recordKey))
+  const improved=seconds>0&&(!(previous>0)||seconds<previous)
+  if(improved&&!testing)localSet(recordKey,seconds)
+  updateCourse()
+  return improved
+}
 function courseMenu(){
-  $('list').replaceChildren()
-  levels.forEach((v,i)=>{
-    const a=document.createElement('a')
-    const best=localGet('best.'+(i+1))
-    a.href='./?level='+(i+1)
-    a.innerHTML='<b>'+(i+1)+'</b><span>'+v.name+'<small>'+['Легко','Средне','Сложно'][i]+' · '+v.platforms.length+' платформ'+(best?' · '+format(Number(best)):'')+'</small></span>'
-    if(+levelId===i+1)a.setAttribute('aria-current','page')
-    $('list').append(a)
+  const hints=['Зелёные острова','Снежные горы','Каньон','К золотому флагу','Один круг']
+  let completed=0
+  const nodes=campaign.map((track,i)=>{
+    const id=i+1,best=record(id),link=document.createElement('a')
+    link.href='./?level='+id
+    if(track.training)link.id='trainingRoom'
+    if(track.sphere)link.id='orbitRoom'
+    if(id===Number(levelId))link.setAttribute('aria-current','page')
+    if(best){link.classList.add('done');completed++}
+    link.style.setProperty('--tile',i*25+'%')
+    const note=best?'Пройден · '+format(best):hints[i]
+    link.setAttribute('aria-label',track.name+'. '+note)
+    link.innerHTML='<span class="mapIsland"><b>'+id+'</b>'+(best?'<i><svg><use href="#tick"/></svg></i>':'')+
+      '</span><span class="mapCaption"><strong>'+track.name+'</strong><small>'+note+'</small></span>'
+    return link
   })
-  const gym=document.createElement('a')
-  gym.href='./?level=4'
-  gym.id='trainingRoom'
-  gym.innerHTML='<img src="./dash.png" width="41" height="41" alt=""><span>'+training.name+'<small>Дэш и Паук · Паркур и паутина</small></span>'
-  if(practice)gym.setAttribute('aria-current','page')
-  $('list').append(gym)
-  const planet=document.createElement('a')
-  planet.href='./?level=5'
-  planet.id='orbitRoom'
-  planet.innerHTML='<b><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-32 12 12)"/></svg></b><span>'+orbit.name+'<small>Бесконечные круги · Все 5 героев</small></span>'
-  if(sphere)planet.setAttribute('aria-current','page')
-  $('list').append(planet)
-  show('courses','Выбери трассу')
+  $('list').replaceChildren(...nodes)
+  $('mapCount').textContent=completed+' / '+campaign.length
+  show('courses','Карта уровней')
 }
 $('course').onclick=$('choose').onclick=courseMenu
 $('list').onclick=e=>{
   const link=e.target.closest('a')
   if(!link||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
   const id=Number(new URL(link.href).searchParams.get('level'))
-  const target=levels[id-1]||(id===4?training:orbit)
+  const target=campaign[id-1]
   e.preventDefault()
   travel(link.href,target.name)
 }
@@ -352,11 +371,12 @@ $('copy').onclick=copy
 $('invite').onclick=async()=>{
   if(!connected)return
   if(!telegram&&!navigator.share)return copy()
-  await shareLink(levelLink(levelId,room)+mapHash,'Забег в KUBO Sky Run · '+level.name)
+  await shareLink(levelLink(levelId,room)+mapHash,'Забег в Kubo · '+level.name)
 }
 $('private').onclick=()=>{location.href='/?level='+levelId+'&room='+newRoom()}
-const following=builtIn&&!testing?levels[Number(levelId)]:null
+const following=numbered&&!testing?campaign[Number(levelId)]:null
 const nextURL=()=>advanceURL(Number(levelId)+1,room,standalone)
+$('drillNext').onclick=()=>travel(nextURL(),orbit.name)
 function preloadNext(){
   if(!following||navigator.connection?.saveData)return
   const link=document.createElement('link')
@@ -378,16 +398,17 @@ addEventListener('pageshow',event=>{
   if(!event.persisted||!departing)return
   departing=false
   loading.hide()
-  if(me?.finished)show('results','Финиш!')
+  if(screen==='courses')courseMenu()
+  else if(me?.finished)show('results','Финиш!')
 })
 function finish(p){
   sound('finish')
   haptic('heavy')
   scene.burst(p,true)
-  const best=Number(localGet(recordKey))||Infinity
-  if(p.elapsed<best)localSet(recordKey,p.elapsed)
+  const best=record(mapToken||levelId)
+  const improved=saveTime(p.elapsed)
   $('score').textContent=format(p.elapsed)
-  $('detail').textContent=(p.elapsed<best?'Личный рекорд!':'Рекорд '+format(best))+' · Кольца '+p.coins.length+'/'+level.platforms.filter(hasCoin).length+' · Падения '+p.falls
+  $('detail').textContent=(improved?'Личный рекорд!':'Рекорд '+format(best))+' · Кольца '+p.coins.length+'/'+level.platforms.filter(hasCoin).length+' · Падения '+p.falls
   $('next').textContent=testing?'В конструктор':following?'Следующая трасса':'Выбрать трассу'
   $('next').onclick=()=>{
     if(testing)location.href=editorURL
@@ -459,9 +480,9 @@ function snapshot(data){
   if(auth&&!restart){
     if(p.coins.length>auth.coins.length){scene.burst(p);sound('coin')}
     if(p.checkpoint>auth.checkpoint){if(!sphere)toast('Контрольная точка!');sound('check');haptic('medium')}
-    if(sphere&&p.laps>auth.laps){
-      const best=Number(localGet(recordKey))||Infinity
-      if(p.lastLap<best)localSet(recordKey,p.lastLap)
+    const flag=practice&&p.goalTime>0&&!auth.goalTime
+    if(flag||(sphere&&p.laps>auth.laps)){
+      saveTime(flag?p.goalTime:p.lastLap)
       sound('finish')
       scene.burst(p,true)
       showFireworks()
@@ -470,6 +491,7 @@ function snapshot(data){
     if(fell){inputs.aim.clear();scene.reset();toast(p.checkpoint?'Возврат к флагу':'Возврат на старт');sound('fall')}
     if(p.finished&&!auth.finished)finish(p)
   }
+  if(practice)$('drillNext').hidden=!p.goalTime
   auth=p
   $('rings').textContent=p.coins.length
   // The server sends poses at 20 Hz. Start from its last confirmed pose,
@@ -544,8 +566,10 @@ function orbitHud(p){
   const note=p.wallRun?Math.round(Math.hypot(p.vx,p.vz))+' м/с':Math.round(progress*100)+'%'
   if(meter.lastElementChild.textContent!==note)meter.lastElementChild.textContent=note
   meter.querySelector('i').style.transform='scaleX('+progress.toFixed(3)+')'
-  const heading=p.laps?'Круг '+p.laps+' · '+format(p.lastLap):'Уровень 5'
-  if($('number').textContent!==heading)$('number').textContent=heading
+  if(p.laps&&meter.dataset.laps!==String(p.laps)){
+    meter.dataset.laps=p.laps
+    meter.title='Последний круг · '+format(p.lastLap)
+  }
 }
 function render(now){
   const dt=frame?Math.min(.1,(now-frame)/1000):0
@@ -581,7 +605,7 @@ function render(now){
       expect=0
     }
     if(waitFor||panel.open){residue=expect=0}
-    if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished||me.laps!==auth.laps))localSnapshot()
+    if(standalone&&(me.coins.length!==auth.coins.length||me.checkpoint!==auth.checkpoint||me.falls!==auth.falls||me.finished!==auth.finished||me.laps!==auth.laps||me.goalTime!==auth.goalTime))localSnapshot()
     if(skin==='spider')inputs.aim.sync(me,stepped)
     const jumps=String(jumpsLeft(me,skin))
     const active=me.slow||me.gliding
@@ -606,13 +630,14 @@ function render(now){
     // Keep input and prediction at full speed while saving GPU work behind a menu.
     const idle=ranking.length===1&&!pose.started&&!input.jump
     const delay=scene.waving?0:panel.open?100:idle?31:0
-    if(!document.hidden&&(!lastDraw||now-lastDraw>=delay)){
+    if(!document.hidden&&screen!=='courses'&&(!lastDraw||now-lastDraw>=delay)){
       if(!lastDraw){
         try{scene.draw(dt,now/1000,self,pose)}
         catch(error){console.error(error);return fail('Не удалось нарисовать трассу. Перезапустите игру.')}
         loading.ready(()=>{
           if(connected)$('status').hidden=true
           preloadNext()
+          if(query.get('view')==='map'&&!testing&&!panel.open)courseMenu()
         })
       }else scene.draw(Math.min(.12,(now-lastDraw)/1000),now/1000,self,pose)
       if(skin==='spider'&&!disabled())inputs.aim.preview()
@@ -649,13 +674,13 @@ export async function boot(loader){
   level=playableLevel(level)
   loading.step(2,'Строим мир…',level.name)
   selectMusic(level.theme)
-  $('number').textContent=practice?'Паркур':testing?'Проверка':builtIn||sphere?'Уровень '+levelId:'Своя трасса'
+  $('number').textContent=testing?'Проверка':'Своя трасса'
   if(preview!==null)$('number').textContent='Тест · '+two(Math.floor(preview/60))+':'+two(preview%60)
   $('name').textContent=level.name
   $('course').title=level.name
-  $('course').setAttribute('aria-label',level.name+'. Сменить трассу')
+  $('course').setAttribute('aria-label',level.name+'. Карта уровней')
+  updateCourse()
   $('total').textContent='/'+level.platforms.filter(hasCoin).length
-  $('course').querySelector('img').style.filter=['none','hue-rotate(110deg)','hue-rotate(-65deg)'][level.theme]
   try{
     const orbitWorld=sphere?(await import('./orbit-world.js')).buildOrbit:null
     if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))

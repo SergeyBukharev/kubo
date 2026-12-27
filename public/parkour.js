@@ -114,6 +114,8 @@ export function moveInTraining(p,level,dt,x,z,gravity,groundSpeed){
   }
   p.grounded=p.ground>=0 && p.vy<=0
   if(p.grounded){
+    // Store the first landing even if a kick takes us off the deck between snapshots.
+    if(!p.goalTime&&level.platforms[p.ground].goal)p.goalTime=p.elapsed
     p.vy=0
     p.cuttable=false
     p.airJumpUsed=false

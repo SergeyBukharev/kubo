@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // The overview needs a finer grid to pick small islands on a long course.
 export function rasterSize(w,h,overview=false){
-  const scale=Math.min(1,(overview?360:192)/Math.min(w,h),(overview?864:432)/Math.max(w,h))
+  const scale=Math.min(1,(overview?360:128)/Math.min(w,h),(overview?864:288)/Math.max(w,h))
   return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))]
 }
 

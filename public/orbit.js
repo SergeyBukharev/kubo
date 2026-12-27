@@ -7,7 +7,7 @@ export const RADIUS=CIRCUIT/(Math.PI*2)
 const edge=11
 const pad=(x,y,z,w,d,type='normal')=>({x,y,z,w,d,type})
 export const orbit={
-  name:'Звёздная орбита',sphere:true,theme:1,
+  name:'Уровень 5',sphere:true,theme:1,
   platforms:[
     pad(0,0,0,edge*2,CIRCUIT,'start'),
     ...[1,2,3].map(i=>pad(0,0,-30*i,14,1,'gate')),

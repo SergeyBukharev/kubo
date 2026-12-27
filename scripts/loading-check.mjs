@@ -32,13 +32,13 @@ async function ready(page,level,reveal=true){
   assert.equal(await page.isVisible('#status'),false)
   assert.equal(await page.isVisible('#error'),false)
   assert.equal(await page.locator('#game').evaluate(game=>game.inert),false)
-  assert.equal(await page.textContent('#number'),'Уровень '+level)
+  assert.equal(await page.textContent('#name'),'Уровень '+level)
   const trace=await page.evaluate(()=>window.loadTrace)
   assert.ok(trace.progress.some(n=>n>0&&n<100),JSON.stringify(trace))
   assert.ok(trace.progress.every(n=>n>=0&&n<=100),JSON.stringify(trace))
   assert.equal(trace.progress.at(-1),100)
   assert.equal(trace.reveal,reveal)
-  if(level===2)assert.equal(trace.title,'Ледяные пики')
+  if(level===2)assert.equal(trace.title,'Уровень 2')
 }
 
 try{
@@ -104,7 +104,7 @@ try{
   })
   await page.tap('#next')
   await page.waitForURL(url+'/?level=2&room=FAST')
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('nextTitle')),'Ледяные пики')
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('nextTitle')),'Уровень 2')
   await ready(page,2)
   assert.deepEqual(errors,[])
   console.log('Standalone startup, reduced motion, invalid link, room prefetch, Next and pixel reveal OK')

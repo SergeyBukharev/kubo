@@ -5,12 +5,12 @@ import {hasCoin,webPoint} from './physics.js'
 import {spikeHalfWidth,armRadius,armAngle,beamHalfWidth,laserOn} from './obstacles.js'
 const pi=Math.PI
 const themes=[
-  {grass:0x90db48,lip:0x54b633,
-    rock:0xae6f4a,dark:0x724551,soil:0xf5b264,tree:0x137d61,leaf:0x32b366,hill:0x5786ae},
-  {grass:0xe3f8ff,lip:0x80c2ef,
-    rock:0x7171bb,dark:0x484581,soil:0x9dedff,tree:0x394e9d,leaf:0x569cee,hill:0x5557ad},
-  {grass:0xffbc59,lip:0xe2792e,
-    rock:0xc74d3d,dark:0x7d3749,soil:0xffda88,tree:0x187d73,leaf:0x76c450,hill:0xb24f55},
+  {grass:0x98d665,lip:0x5ab559,
+    rock:0xb8765b,dark:0x79455b,soil:0xffbf79,tree:0x237962,leaf:0x55ba77,hill:0x7277ae},
+  {grass:0xddefff,lip:0x9abbea,
+    rock:0x8379bc,dark:0x574782,soil:0xc1edff,tree:0x514e9a,leaf:0x849ceb,hill:0x745eac},
+  {grass:0xffc16d,lip:0xe1844d,
+    rock:0xc45d4e,dark:0x853d55,soil:0xffdb99,tree:0x2a8677,leaf:0x8fc873,hill:0xb7596d},
 ]
 
 // A single tile of stepped patches and small chips for all the island palettes.
@@ -164,7 +164,7 @@ function mill(b,x,y,z,s,animations){
   b.cyl(0xab472d,x,y+4.15*s,z,1.5*s,1.5*s,.4*s,8)
   b.cyl(0xf1523d,x,y+5.12*s,z,.14*s,1.66*s,1.7*s,8)
   b.box(0x753831,x,y+.86*s,z+1.47*s,.9*s,1.75*s,.2*s)
-  b.box(0x693742,x-.76*s,y+2.32*s,z+1*s,.46*s,.7*s,.25*s)
+  b.box(0xffbc58,x-.76*s,y+2.32*s,z+1*s,.46*s,.7*s,.25*s)
   rotorTemplate??=millRotor()
   const blades=rotorTemplate.clone()
   blades.position.set(x,y+3.71*s,z+1.5*s)
@@ -292,9 +292,9 @@ function landscape(scene,p,theme,level,animations){
   }
   animations.push(t=>bank.position.x=3*Math.sin(t*.052))
   balloon(scene,dx+16,dy+6.7,dz-21,2.05,0xff3d43,animations)
-  balloon(scene,dx-11.5,dy+7.8,dz-29,1.36,0xff982a,animations)
-  balloon(scene,dx-29,dy+13,dz-59,2.3,0x7439dd,animations)
-  balloon(scene,dx+20,dy+6,dz-71,2.6,0xff652b,animations)
+  balloon(scene,dx-11.5,dy+7.8,dz-29,1.36,0xffb354,animations)
+  balloon(scene,dx-29,dy+13,dz-59,2.3,0x9f69dc,animations)
+  balloon(scene,dx+20,dy+6,dz-71,2.6,0xf47668,animations)
   return {clouds:bank,mountains:range.mesh(),selectClouds}
 }
 const plane=new T.PlaneGeometry(),stripe=plane.clone().rotateX(-pi/2)
@@ -328,7 +328,7 @@ function decor(b,x,y,z,w,d,p,theme,r,home){
       if(home&&n%3===1&&theme!==1){
         const h=.18+r()*.26
         for(const a of [0,pi])b.add(plane,p.tree,u,y+h/2,v,.044,h,1,0,a)
-        const petal=n%2===1?0xfffdde:0xff5c45
+        const petal=n%2===1?0xfff5d7:0xff727d
         for(let i=0;i<4;i++){
           const a=i*pi/2
           const dx=.082*Math.cos(a),dy=.082*Math.sin(a)
@@ -348,6 +348,8 @@ function decor(b,x,y,z,w,d,p,theme,r,home){
       const v=z+posts*k-.5
       b.box(0xa75626,edge,y+.45,v,.25,.91,.25)
       b.box(0xe1964d,edge,y+.94,v,.30,.085,.30)
+      b.box(0xffce75,edge,y+1.13,v,.26,.3,.26)
+      b.cyl(0x934547,edge,y+1.36,v,0,.27,.16,4,0,pi/4,0,true)
       if(k!==1) for(let i=0;i<2;i++)
         b.box(0xc97637,edge,y+.36+i*.37,v+posts/2,.14,.18,posts)
     }
@@ -482,51 +484,76 @@ export function platformMesh(v,theme=0,r=random(7),animations){
   return mesh
 }
 
-// Soft lights on the approach to each jump, rendered as a single batch at night.
+// Fireflies and stationary lights share one draw. Only their clock changes.
 function nightLights(scene,level){
-  const points=[],sizes=[]
-  const light=(x,y,z,d)=>{points.push(x,y,z);sizes.push(d)}
+  const points=[],sizes=[],phases=[],r=random(126)
+  const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const light=(x,y,z,d,phase=0)=>{points.push(x,y,z);sizes.push(d);phases.push(phase)}
   for(const p of level.platforms){
     const {x,y,z,w,d,type}=p
     if(type==='ghost')continue
     for(const side of [-1,1]){
       if(type==='start'&&w>=6&&d>=6){
-        for(let i=-1;i<=1;i++)light(x+side*(w/2-.38),y+1.035,z+Math.min(2,d*.26)*i-.5,1.29)
+        for(let i=-1;i<=1;i++)light(x+side*(w/2-.38),y+1.13,z+Math.min(2,d*.26)*i-.5,1.72)
       }else if(type==='finish'){
         light(x+side*Math.min(2.15,w/2-.09),y+4,z+.12,1.84)
       }else if(type!=='spring'){
         light(x+side*w*.377,y+.088,z+d*.43,.93)
       }
+      const count=type==='start'||type==='island'?4:type==='normal'||type==='ice'?1:0
+      for(let i=0;i<count;i++){
+        light(x+side*(w*.42+.85*r()),y+.48+1.36*r(),z+d*(r()-.5),.46+.31*r(),.01+2*pi*r())
+      }
     }
     if(type==='check')light(x-w*.33,y+3.02,z-d*.22+.1,1.5)
+    if(type==='island'&&p.mill){
+      const s=w/12
+      light(x+p.dx*w*.24-.76*s,y+2.32*s,z+p.dz*d*.24+1.13*s,3*s)
+    }
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geometry.setAttribute('size',new T.Float32BufferAttribute(sizes,1))
-  const uniforms={strength:{value:0},pixels:{value:1}}
+  geometry.setAttribute('phase',new T.Float32BufferAttribute(phases,1))
+  const uniforms={strength:{value:0},pixels:{value:1},time:{value:0}}
   const lights=new T.Points(geometry,new T.ShaderMaterial({
     uniforms,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
     vertexShader:`
-      attribute float size;
-      uniform float pixels;
+      attribute float size,phase;
+      uniform float pixels,time;
+      varying float brightness;
       void main(){
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=clamp(size*pixels*projectionMatrix[1][1]/max(.1,gl_Position.w),4.,180.);
+        vec3 pos=position;
+        brightness=1.;
+        if(phase>0.){
+          float t=time*.73+phase;
+          pos+=vec3(.38*sin(t),.24*cos(1.4*t),.28*cos(t));
+          brightness=.57+.39*sin(t*2.1);
+        }
+        vec4 view=modelViewMatrix*vec4(pos,1.);
+        // Pull halos towards the camera along the sight line to keep them
+        // centred on their glass, even near the edges of a wide screen.
+        if(phase==0.)view.xyz*=1.-min(.35,size*.13/max(.1,-view.z));
+        else brightness*=1.-smoothstep(11.,32.,-view.z);
+        gl_Position=projectionMatrix*view;
+        gl_PointSize=clamp(size*pixels*projectionMatrix[1][1]/max(.1,gl_Position.w),6.,96.);
       }`,
     fragmentShader:`
       uniform float strength;
+      varying float brightness;
       void main(){
         float r=length(gl_PointCoord-.5);
-        float lamp=1.-smoothstep(.041,.085,r);
+        float lamp=1.-smoothstep(.045,.106,r);
         float haze=pow(max(0.,1.-r*2.),3.);
-        gl_FragColor=vec4(vec3(1.,.58,.12)*haze*.78+vec3(1.,.98,.61)*lamp,strength);
+        gl_FragColor=vec4(vec3(1.,.42,.075)*haze*.88+vec3(1.,.88,.42)*lamp,strength*brightness);
       }`
   }))
   scene.add(lights)
-  return (night,height)=>{
+  return (night,height,time)=>{
     lights.visible=night>.03
     uniforms.strength.value=night
     uniforms.pixels.value=height*.5
+    uniforms.time.value=motion?.matches?0:time
   }
 }
 
@@ -562,7 +589,7 @@ export function buildWorld(scene,level,renderer,preview=null,meshes){
     }
     for(const fn of animations)fn(time,camera.aspect,me?.obstacleTime??0)
     lighting.update(camera,hour,theme,me)
-    lamps(1-lighting.day,renderer.domElement.height)
+    lamps(1-lighting.day,renderer.domElement.height,time)
     ring.material.emissiveIntensity=1+(1-lighting.day)*1.8
     // A translucent pad should never mask the spider hanging under it.
     for(const [mesh,v] of ghosts){

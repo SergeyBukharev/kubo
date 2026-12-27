@@ -3,7 +3,7 @@
 function block(type,x,y,z,w,d){return {type,x,y,z,w,d}}
 
 export const training={
-  name:'Тестовая комната с платформами',training:true,theme:1,
+  name:'Уровень 4',training:true,theme:1,
   bounds:{minX:-16,maxX:24,minZ:-60,maxZ:10,height:16},
   platforms:[
     block('start',0,1,0,2.2,16),
@@ -13,7 +13,7 @@ export const training={
     block('deck',1.25,1.5,-26,4.5,8),
     block('deck',3.75,2.5,-37.5,5.5,11),
     block('wall',7.2,8,-30,1.2,36),
-    block('deck',4,3.5,-50.5,5,9),
+    {...block('deck',4,3.5,-50.5,5,9),goal:true},
     // Parallel walls, a wide turn and a return lane.
     block('wall',12.8,7,-35,1.2,30),
     block('deck',10,1.5,-51,4,10),

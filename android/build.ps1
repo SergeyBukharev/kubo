@@ -3,7 +3,7 @@ param([string]$Jdk = $env:JAVA_HOME)
 
 $ErrorActionPreference = 'Stop'
 $dist = (Resolve-Path (Join-Path $PSScriptRoot '../dist')).Path
-foreach ($file in '.nojekyll','index.html','editor.html','game.js','editor.js','start.js','loading.css','load-stars.svg','load-hills.svg') {
+foreach ($file in '.nojekyll','index.html','editor.html','game.js','editor.js','start.js','loading.css','load-stars.svg','load-hills.svg','course-map.css','map-islands.svg','map-clouds.svg') {
     if (!(Test-Path -LiteralPath "$dist/$file")) { throw "Missing dist/$file. Run npm run build first." }
 }
 $cache = Join-Path $env:TEMP 'kubo-android-tools'
@@ -65,7 +65,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $assets = [ordered]@{}
 foreach ($file in Get-ChildItem -LiteralPath $dist -Recurse -File -Force) {
     # Social cards are retrieved from the public HTTPS URLs by link preview clients.
-    if ($file.Name -eq '.nojekyll' -or $file.Name -like 'kubo-*-v*.jpg') { continue }
+    if ($file.Name -eq '.nojekyll' -or $file.Name -like 'kubo-*v*.jpg') { continue }
     if ($file.Extension -notin '.js','.css','.html','.png','.webp','.svg','.mp3','.woff2') { throw "Unexpected file in dist: $file" }
     # The Windows version of aapt2 -A emits backslashes for nested folders.
     $path = 'assets/' + $file.FullName.Substring($dist.Length + 1).Replace('\','/')

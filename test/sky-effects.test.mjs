@@ -96,13 +96,17 @@ test('Rings share one draw and picking them up or restarting updates the batch',
   }
 })
 
-test('The game raster follows the aspect ratio, including portrait and wide phones',()=>{
-  assert.deepEqual(rasterSize(1280,960),[256,192])
-  assert.deepEqual(rasterSize(1280,720),[341,192])
-  assert.deepEqual(rasterSize(390,844),[192,416])
-  assert.deepEqual(rasterSize(2400,900),[432,162])
-  assert.deepEqual(rasterSize(1280,720,true),[640,360])
+test('The coarser game raster follows the aspect ratio, including portrait and wide phones',()=>{
+  assert.deepEqual(rasterSize(1280,960),[171,128])
+  assert.deepEqual(rasterSize(1280,720),[228,128])
+  assert.deepEqual(rasterSize(390,844),[128,277])
+  assert.deepEqual(rasterSize(2400,900),[288,108])
   assert.deepEqual(rasterSize(0,0),[1,1])
+})
+
+test('The editor overview keeps its finer grid even on wide screens',()=>{
+  assert.deepEqual(rasterSize(1280,720,true),[640,360])
+  assert.deepEqual(rasterSize(2400,900,true),[864,324])
 })
 
 test('One filterable target handles the palette and wave without a framebuffer copy',t=>{

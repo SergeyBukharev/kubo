@@ -1,10 +1,9 @@
 import {createLoading} from './loading.js'
-import {levels} from './levels.js'
 
 // Keep this entry independent of Three, Telegram and the game bundle.
 const loading=createLoading()
 const id=new URLSearchParams(location.search).get('level')||'1'
-loading.show(levels[Number(id)-1]?.name)
+loading.show(/^[1-5]$/.test(id)?'Уровень '+id:'Своя трасса')
 try{
   const {boot}=await import('./game.js')
   await boot(loading)

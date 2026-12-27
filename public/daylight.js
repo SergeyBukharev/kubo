@@ -23,14 +23,15 @@ export function solarCycle(hour){
   }
 }
 
+// Zenith, horizon, valley and mist. Keep some local colour in the shadows
+// even after the sun has set, especially on the snowy course.
 const themes=[
-  [0x1984ef,0x5fc8ff,0xfff6cf,0xbeeaff],
-  [0x5537bc,0xae99ff,0xffd4ed,0xccc9ff],
-  [0xe15d90,0xffa46e,0xffecad,0xffcd96]
+  {day:[0x629ce4,0xbbe4f5,0xffe9b9,0xffd6ce],night:[0x211c53,0x474582,0xb67f98,0x79689d]},
+  {day:[0x8274cd,0xe1c3f6,0xffe1c8,0xffc4d3],night:[0x1b1c55,0x3d4b94,0x997ec0,0x686caa]},
+  {day:[0xd17c9c,0xffbe83,0xffdfaa,0xffbf9b],night:[0x2e1d53,0x684379,0xd28577,0x91618a]}
 ]
-const night=[0x0d1647,0x394483,0x9173b0,0x555a9b]
-const dusk=[0x624fa5,0xff9473,0xffde9b,0xffb187]
-const dawn=[0x4777c3,0xffb897,0xfff2cf,0xffd6bd]
+const dusk=[0x614f9f,0xff9981,0xffdeb1,0xfdaab1]
+const dawn=[0x747fca,0xffb7aa,0xffefd2,0xffcec0]
 const vertexShader=`
 varying vec2 vUv;
 void main(){
@@ -82,8 +83,10 @@ function cloudLayer(renderer,clouds,editor,mountains,selectClouds){
     sun.intensity=key.intensity
     sun.position.subVectors(key.position,key.target.position)
     if(layer.fog)layer.fog.color.copy(mist)
-    if(clouds.material.emissive)clouds.material.emissive.copy(mist).multiplyScalar(.14+.13*day)
-    else clouds.material.color.copy(mist).lerp(clear.set(0xffffff),.15+.75*day)
+    if(clouds.material.emissive){
+      clouds.material.color.set(0x9782bf).lerp(clear.set(0xffebf5),day)
+      clouds.material.emissive.copy(mist).multiplyScalar(.12+.09*day)
+    }else clouds.material.color.copy(mist).lerp(clear.set(0xffffff),.15+.75*day)
   }
   function draw(camera,changed){
     renderer.getDrawingBufferSize(viewport)
@@ -142,18 +145,18 @@ float stars(vec3 r){
 void main(){
   vec3 ray=normalize(basis*vec3((vUv*2.-1.)*spread+offset,-1.));
   float h=ray.y;
-  vec3 c=mix(air,sky,smoothstep(-.06,.32,h));
-  c=mix(c,mist,1.-smoothstep(-.39,.025,h));
+  vec3 c=mix(air,sky,smoothstep(-.015,.29,h));
+  c=mix(c,mist,1.-smoothstep(-.31,.055,h));
   c=mix(c,low,.63*(1.-smoothstep(-.7,-.17,h)));
   float sunDistance=length(ray-sunDir);
   float moonDistance=length(ray-moonDir);
   float light=smoothstep(-.02,.019,sunDir.y);
   float dark=smoothstep(-.016,.018,moonDir.y);
-  if(day<1.0)c+=stars(ray)*(1.-day)*vec3(1.,.96,.92);
-  vec3 glow=mix(vec3(1.,.86,.50),vec3(1.,.36,.12),twilight);
-  c+=light*glow*(.44*exp(-8.*sunDistance)+.57*exp(-25.*sunDistance));
-  c=mix(c,vec3(1.,.97,.76),light*(1.-smoothstep(.040,.043,sunDistance)));
-  c+=dark*vec3(.26,.45,.91)*.68*exp(-12.*moonDistance);
+  if(day<1.0)c+=stars(ray)*(1.-day)*vec3(1.,.85,.64);
+  vec3 glow=mix(vec3(1.,.61,.23),vec3(1.,.36,.12),twilight);
+  c+=light*glow*(.55*exp(-6.*sunDistance)+.58*exp(-24.*sunDistance));
+  c=mix(c,vec3(1.,.98,.74),light*(1.-smoothstep(.047,.050,sunDistance)));
+  c+=dark*vec3(.47,.45,.93)*.6*exp(-10.*moonDistance);
   float disc=1.-smoothstep(.033,.035,moonDistance);
   float shade=1.-smoothstep(.032,.034,length(ray-moonDir-vec3(.015,.013,0.)));
   c=mix(c,vec3(.87,.97,1.),dark*disc*(1.-.88*shade));
@@ -202,7 +205,7 @@ export function createDaylight(scene,{renderer,clouds,mountains,selectClouds,edi
       const palette=themes[theme]||themes[0]
       const edge=h<12?dawn:dusk
       for(const [i,color] of colors.entries()){
-        color.set(night[i]).lerp(tint.set(palette[i]),day).lerp(tint.set(edge[i]),twilight*.91)
+        color.set(palette.night[i]).lerp(tint.set(palette.day[i]),day).lerp(tint.set(edge[i]),twilight*.78)
       }
       if(scene.fog)scene.fog.color.copy(mist)
       uniforms.day.value=day
@@ -210,11 +213,11 @@ export function createDaylight(scene,{renderer,clouds,mountains,selectClouds,edi
       const arc=T.MathUtils.clamp(aspect*1.21,.51,1)
       uniforms.sunDir.value.set(sun.x*arc,sun.y,sun.z).normalize()
       uniforms.moonDir.value.set(moon.x*arc,moon.y,moon.z).normalize()
-      fill.color.set(0xb2c6ff).lerp(tint.set(0xfff9f3),day).lerp(tint.set(0xffdecc),twilight*.45)
-      fill.groundColor.set(0xb3a8f4).lerp(tint.set(0xb3c5f8),day)
-      fill.intensity=1.82+.34*day
-      key.color.set(0xafc6ff).lerp(tint.set(0xffeed0),day).lerp(tint.set(0xffac74),twilight*.75)
-      key.intensity=1.27+.78*day
+      fill.color.set(0xc4c4ff).lerp(tint.set(0xfff3f1),day).lerp(tint.set(0xffdecc),twilight*.45)
+      fill.groundColor.set(0xdfafce).lerp(tint.set(0xe1c1e3),day)
+      fill.intensity=1.94+.14*day
+      key.color.set(0xffddbc).lerp(tint.set(0xffdfac),day).lerp(tint.set(0xffad74),twilight*.75)
+      key.intensity=1.05+.95*day
       direction.set(moon.x*2,Math.max(0,moon.y)*6,-.38)
         .lerp(tintDirection.set(sun.x*2,Math.max(0,sun.y)*7.7,-.38),day)
       direction.y+=.48

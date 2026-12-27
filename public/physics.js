@@ -65,6 +65,7 @@ export function createPlayer(level) {
     webLast:undefined,webHeld:false,webGlide:false}
   detachWeb(p)
   if(level.sphere)Object.assign(p,{laps:0,lapStart:0,lastLap:0})
+  if(level.training)p.goalTime=0
   if(level.training||level.sphere)resetParkour(p)
   return p
 }

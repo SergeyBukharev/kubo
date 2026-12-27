@@ -27,8 +27,9 @@ test('Web shortcuts preserve all original platform indices and stay out of custo
 
 test('Map links preserve old type codes and allow ghost anchors between start and finish',()=>{
   const old='ABnQndC10LHQtdGB0L3Ri9C1INGB0LDQtNGLUAwBQBISAFAMATAKCgFUDQEkCgkBWg4BGAoKA1UOAQwICAFODwEBCQgBThAA9ggIBE4UAOUMDANUFQDYCAgBWhUAzQgIAVoWAL4QDgU'
-  assert.deepEqual(decodeMap(old),levels[0])
-  assert.equal(encodeMap(levels[0]),old)
+  const legacy={...levels[0],name:'Небесные сады'}
+  assert.deepEqual(decodeMap(old),legacy)
+  assert.equal(encodeMap(legacy),old)
   const level=structuredClone(levels[0])
   level.platforms[1].type='ghost'
   assert.equal(validateLevel(level),null)
