@@ -16,11 +16,10 @@
 #game[inert] #status{opacity:0}
 .loadContent{width:min(390px,100%);text-align:center;min-width:0;position:relative}
 .loadBrand{
-  font:1000 clamp(21px,3.6vh,32px)/1 Nunito,system-ui,sans-serif;
-  letter-spacing:-.045em;transform:skewX(-10deg);color:#fff4d9;
-  text-shadow:0 3px 0 #131e4e,0 5px 0 #142459;
+  font:1000 clamp(32px,6vh,55px)/1 Nunito,system-ui,sans-serif;
+  letter-spacing:-.045em;transform:rotate(-4deg);color:#fff4d9;
+  text-shadow:0 3px 0 #ffad4e,0 5px 0 #421942,0 7px 0 #341442;
 }
-.loadBrand b{font-weight:inherit;color:var(--lime)}
 .loadArt{display:block;fill:none;stroke:none;width:100%;height:clamp(106px,24vh,184px);margin:clamp(14px,3vh,28px) auto clamp(10px,2vh,20px)}
 .loadCat{animation:catLeap 1.15s steps(9) infinite}
 .loadRings{animation:coinDrift 1.65s steps(6) infinite alternate}

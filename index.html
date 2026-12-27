@@ -4,37 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#75ccff">
-  <title>KUBO Sky Run — 3D-паркур над облаками</title>
-  <meta name="description" content="Собери все кольца на трёх трассах или построй свою и отправь друзьям. Кто доберётся до финиша быстрее?">
+  <title>Kubo — 3D-паркур на парящих островах</title>
+  <meta name="description" content="Пройди пять уровней от зелёных островов до звёздной орбиты. Собирай кольца, строй свои трассы и делись ими с друзьями.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://buharev.site/kubo/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
-  <meta property="og:site_name" content="KUBO Sky Run">
+  <meta property="og:site_name" content="Kubo">
   <meta property="og:url" content="https://buharev.site/kubo/">
-  <meta property="og:title" content="3D-паркур над облаками">
-  <meta property="og:description" content="Собери все кольца на трёх трассах или построй свою и отправь друзьям. Кто доберётся до финиша быстрее?">
-  <meta property="og:image" content="https://buharev.site/kubo/kubo-sky-run-v2.jpg">
-  <meta property="og:image:secure_url" content="https://buharev.site/kubo/kubo-sky-run-v2.jpg">
+  <meta property="og:title" content="Kubo — 3D-паркур на парящих островах">
+  <meta property="og:description" content="Пройди пять уровней от зелёных островов до звёздной орбиты. Собирай кольца, строй свои трассы и делись ими с друзьями.">
+  <meta property="og:image" content="https://buharev.site/kubo/kubo-v3.jpg">
+  <meta property="og:image:secure_url" content="https://buharev.site/kubo/kubo-v3.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="KUBO Sky Run. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
+  <meta property="og:image:alt" content="Kubo. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="KUBO Sky Run — 3D-паркур над облаками">
-  <meta name="twitter:description" content="Собери все кольца на трёх трассах или построй свою и отправь друзьям. Кто доберётся до финиша быстрее?">
-  <meta name="twitter:image" content="https://buharev.site/kubo/kubo-sky-run-x-v2.jpg">
-  <meta name="twitter:image:alt" content="KUBO Sky Run. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-  <link rel="icon" sizes="48x48" href="./kubo-48.png" type="image/png">
+  <meta name="twitter:title" content="Kubo — 3D-паркур на парящих островах">
+  <meta name="twitter:description" content="Пройди пять уровней от зелёных островов до звёздной орбиты. Собирай кольца, строй свои трассы и делись ими с друзьями.">
+  <meta name="twitter:image" content="https://buharev.site/kubo/kubo-x-v3.jpg">
+  <meta name="twitter:image:alt" content="Kubo. Кот в красном шарфе прыгает за золотым кольцом над парящими островами.">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=3">
+  <link rel="icon" sizes="48x48" href="./kubo-48.png?v=3" type="image/png">
   <link rel="preload" href="./vendor/fonts/nunito-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./vendor/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./course-map.css">
   <link rel="stylesheet" href="./loading.css">
   <link rel="stylesheet" href="./finish.css">
   <link rel="stylesheet" href="./library.css">
-  <link rel="modulepreload" href="./chunk-XQHZK7MH.js"><link rel="modulepreload" href="./chunk-5EOZACUU.js"><link rel="modulepreload" href="./chunk-YN4ZMFDM.js"><link rel="modulepreload" href="./chunk-E7MIT42W.js"><link rel="modulepreload" href="./chunk-56HT56ZE.js"><link rel="modulepreload" href="./chunk-RP43Y7WS.js">
+  <link rel="modulepreload" href="./chunk-XQHZK7MH.js"><link rel="modulepreload" href="./chunk-RACUHMEP.js"><link rel="modulepreload" href="./chunk-2KQT3CEK.js"><link rel="modulepreload" href="./chunk-ESS3VSMC.js">
   <link rel="modulepreload" href="./game.js">
   <script type="module" src="./start.js"></script>
 </head>
@@ -59,7 +60,7 @@
   </svg>
   <div id="loading" aria-label="Загрузка трассы">
     <div class="loadContent">
-      <div class="loadBrand">KUBO <b>SKY RUN</b></div>
+      <div class="loadBrand">Kubo</div>
       <svg class="loadArt" aria-hidden="true" viewBox="0 0 144 68" shape-rendering="crispEdges">
         <defs>
           <g id="loadCoin">
@@ -119,7 +120,7 @@
       <span></span>
     </div>
     <div class="hud">
-      <button id="course" class="glass" aria-label="Сменить трассу"><img src="./island.svg" width="43" height="43" alt=""><span><small id="number">Уровень 1</small><strong id="name">Небесные сады</strong></span><svg><use href="#down"/></svg></button>
+      <button id="course" class="glass" aria-label="Сменить трассу"><img src="./island.svg" width="43" height="43" alt=""><span><small id="number">Карта</small><strong id="name">Уровень 1</strong></span><svg><use href="#down"/></svg></button>
       <div class="stats glass" id="raceStats">
         <svg><use href="#clock"/></svg><time id="time">00:00<span>.00</span></time>
         <i></i><span class="ring"></span><b id="rings">0</b><span id="total"></span>
@@ -129,6 +130,7 @@
         <b id="speed">0,0</b><small>м/с</small><i></i><span id="technique">На старте</span>
       </div>
       <div class="glass" id="drillHint" hidden><svg><use href="#jump"/></svg><span>Беги вперёд и прыгни у стены слева</span></div>
+      <button id="drillNext" class="lime" hidden><svg><use href="#tick"/></svg> Пройдено · Уровень 5 →</button>
       <aside id="finishBoard" class="glass" aria-label="Финиш" aria-live="polite" hidden></aside>
       <button id="lapMeter" type="button" class="glass" title="Обзор планеты" aria-label="Обзор планеты" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-32 12 12)"/></svg><b id="lapLabel">Круг 1</b><em><i></i></em><span></span></button>
       <div class="actions">
@@ -158,12 +160,20 @@
     <div id="message" role="status"></div>
   </main>
   <dialog id="panel" aria-labelledby="title">
-    <header><h1 id="title"></h1><button class="close" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
+    <header><h1 id="title"></h1><span id="mapProgress" hidden><svg><use href="#tick"/></svg><span>Пройдено</span> <b id="mapCount"></b></span><button class="close" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
     <section id="courses" hidden>
-      <button class="soft" id="my-levels"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 4h18"/></svg>Мои трассы</button>
-      <div id="list"></div>
-      <a class="lime" href="./editor.html"><svg><use href="#build"/></svg>Конструктор трасс</a>
-      <a id="remix" class="soft">Открыть эту трассу в редакторе</a>
+      <div class="mapScene">
+        <svg class="mapTrail" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+          <path class="wideTrail" d="M110 305C214 305 181 146 306 146S390 302 500 302S575 146 694 146S805 305 890 305"/>
+          <path class="tallTrail" d="M276 419C276 367 724 389 724 328S276 299 276 237S724 210 724 146S276 121 276 55"/>
+        </svg>
+        <nav id="list" aria-label="Уровни"></nav>
+      </div>
+      <div class="mapTools">
+        <button class="glass" id="my-levels"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 4h18"/></svg>Мои трассы</button>
+        <a class="lime" href="./editor.html"><svg><use href="#build"/></svg>Конструктор</a>
+        <a id="remix" class="glass" href="./editor.html" title="Открыть эту трассу в редакторе" aria-label="Открыть эту трассу в редакторе"><svg viewBox="0 0 24 24"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4M13 21h8"/></svg><span>Изменить трассу</span></a>
+      </div>
     </section>
     <section id="skins" hidden>
       <div id="identity"><img alt="" id="portrait" src="./cat.png" referrerpolicy="no-referrer"><div><strong id="nickname">Игрок</strong><small id="personal"></small></div></div>
@@ -192,7 +202,7 @@
       </div>
       <button id="invert" class="soft">Инверсия мыши <b aria-hidden="true">Вкл</b></button>
       <button id="fullscreen" class="soft">На весь экран</button>
-      <button class="soft" id="choose">Сменить трассу</button>
+      <button class="soft" id="choose">Карта уровней</button>
       <div class="twins"><button class="soft" id="changeSkin">Скины</button><a id="tool" class="soft" href="./editor.html">Конструктор</a></div>
       <button id="continue" class="lime">Продолжить</button>
     </section>
