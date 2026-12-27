@@ -99,7 +99,7 @@ function ghostMesh(platform){
     b.triangle(p,q,[x,mid+r*1.45,z],i%2?0x33f6ff:0xf3ffff)
     b.triangle(q,p,[x,mid-r*1.45,z],i%2?0x4322b7:0x646bff)
   }
-  const mesh=b.mesh(phantom)
+  const mesh=b.mesh(phantom,true) // use face normals for UV projection
   const {position,normal}=mesh.geometry.attributes
   const uv=new T.BufferAttribute(new Float32Array(position.count*2),2)
   for(let i=0;i<wallVertices;i++){
@@ -112,27 +112,28 @@ function ghostMesh(platform){
 }
 
 function tree(b,x,y,z,h,p,theme) {
-  b.cyl(0x814538,x,y+.24*h,z,.06*h,.085*h,.5*h,6)
   if(theme===2){
     for (let k=-1;k<=1;k++) {
       const l=k===0?.9:.46
-      b.cyl(k<0?p.leaf:p.tree,x+k*h*.17,y+h*(k===0?.45:.49),z,.07*h,.075*h,h*l,5)
+      b.cyl(k<0?p.leaf:p.tree,x+k*h*.17,y+h*(k===0?.45:.49),z,.07*h,.075*h,h*l,4,0,0,0,true)
       b.ball(p.leaf,x+k*h*.17,y+h*(k===0?.9:.72),z,h*.08)
     }
     b.box(p.tree,x,y+.31*h,z,.45*h,.11*h,.10*h)
     b.ball(0xff526f,x,y+.97*h,z,.045*h)
     return
   }
+  b.cyl(0x814538,x,y+.24*h,z,.06*h,.085*h,.5*h,5,0,0,0,true)
   for(let j=0;j<3;j++)
     b.cyl(j===2&&theme===1?0xf6fdff:j===0?p.tree:p.leaf,x,y+h*(.46+j*.186),z,0,h*(.325-.048*j),h*.47,5,0,j*.38)
 }
 
 function land(b,x,y,z,w,d,p,theme,r,depth=1){
   const c=Math.min(w,d)*.11
-  b.slab(x,y,z,w,d,.24,c,.995,p.grass,p.lip)
-  b.slab(x,y-.24,z,w*.963,d*.963,.19,c,.988,p.soil)
-  b.slab(x,y-.43,z,w*.929,d*.929,.59*depth,c,.9,p.rock)
-  b.slab(x,y-.43-.59*depth,z,w*.818,d*.818,.49*depth,c,.71,p.dark)
+  // Match adjacent contours so only the roof and underside need caps.
+  b.slab(x,y,z,w,d,.24,c,.995,p.grass,p.lip,null)
+  b.slab(x,y-.24,z,w*.995,d*.995,.19,c*.995,.929/.995,null,p.soil,null)
+  b.slab(x,y-.43,z,w*.929,d*.929,.59*depth,c*.929,.818/.929,null,p.rock,null)
+  b.slab(x,y-.43-.59*depth,z,w*.818,d*.818,.49*depth,c*.818,.71,null,p.dark)
   for(let i=0;i<5;i++){
     const u=i*2*pi/5
     const h=(.5+r()*.93)*depth
@@ -190,7 +191,9 @@ function balloon(scene,x,y,z,s,c,animations) {
     const v=([d,h],k)=>[Math.cos(k)*d,h,Math.sin(k)*d]
     for(let j=0;j<rings.length-1;j++){
       const a2=a+pi/4
-      b.quad(v(rings[j],a),v(rings[j+1],a),v(rings[j+1],a2),v(rings[j],a2),i%2===0||j===0?c:0xffefcc)
+      const tint=i%2===0||j===0?c:0xffefcc
+      if(!rings[j+1][0])b.triangle(v(rings[j],a),v(rings[j+1],a),v(rings[j],a2),tint)
+      else b.quad(v(rings[j],a),v(rings[j+1],a),v(rings[j+1],a2),v(rings[j],a2),tint)
     }
   }
   for(const k of [-1,1])b.box(0x5e3739,.18*k,-1.6,0,.027,.55,.027,-.18*k)
@@ -218,14 +221,14 @@ function landscape(scene,p,theme,level,animations){
     puff.scale.set(w,h,d)
     puff.rotation.set(0,ry,rz,'YXZ')
     puff.updateMatrix()
-    puffs.push(puff.matrix.clone())
+    puffs.push({matrix:puff.matrix.clone(),bounds:new T.Sphere(puff.position.clone(),1.1*Math.max(w,h,d))})
   }
   const range=new Batch()
   const wind=random(204+theme)
   function foothills(x,z){
     // The central puff encloses the whole 12 m foot even at +/-3 m drift.
     // Irregular, higher lobes wrap around the slope from every viewing angle.
-    billow(x,base-21,z,20,11,20)
+    billow(x,base-21,z,22,11,22)
     for(let i=0;i<8;i++){
       const a=pi*.25*(i+wind()*.4),d=8+wind()*4
       const s=4+wind()*4
@@ -255,7 +258,7 @@ function landscape(scene,p,theme,level,animations){
       const edge=n<0?left:right
       const x=edge+n*(17+r()*24)
       const h=20+r()*15
-      range.cyl(p.hill,x,base-22+h/2,z,2.5,12,h,7,0,h)
+      range.cyl(p.hill,x,base-22+h/2,z,2.5,12,h,7,0,h,0,true)
       range.cyl(theme===2?p.rock:0xfaffff,x,base-24+h,z,1,3.3,5,7,0,h)
       foothills(x,z)
       cloud(edge+n*(21+r()*25),dy+3+r()*10,z,1.65+r()*1.7)
@@ -264,22 +267,58 @@ function landscape(scene,p,theme,level,animations){
     for(const edge of [left,right])cloud(edge-8+r()*18,base-3-r()*4,z+6,1.7+r()*2)
     if(right-left>55)for(const edge of [left,right])cloud((center+edge)/2,base-7,z,3)
   }
-  const bank=new T.InstancedMesh(new T.IcosahedronGeometry(1.1),
+  const bank=new T.InstancedMesh(new T.OctahedronGeometry(1.1),
     new T.MeshLambertMaterial({color:0xd8e8ff,emissive:0x51669a,flatShading:true}),puffs.length)
-  puffs.forEach((matrix,i)=>bank.setMatrixAt(i,matrix))
+  bank.frustumCulled=false
+  bank.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  // Test in cloud-local space so the wind moves the frustum, not every bound.
+  const clip=new T.Matrix4(),frustum=new T.Frustum(),order=[]
+  function selectClouds(camera){
+    bank.updateMatrix()
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(bank.matrix))
+    let count=0,dirty=false
+    for(let i=0;i<puffs.length;i++){
+      if(!frustum.intersectsSphere(puffs[i].bounds))continue
+      if(order[count]!==i){
+        bank.setMatrixAt(count,puffs[i].matrix)
+        order[count]=i
+        dirty=true
+      }
+      count++
+    }
+    bank.count=count
+    bank.visible=count>0
+    if(dirty)bank.instanceMatrix.needsUpdate=true
+  }
   animations.push(t=>bank.position.x=3*Math.sin(t*.052))
   balloon(scene,dx+16,dy+6.7,dz-21,2.05,0xff3d43,animations)
   balloon(scene,dx-11.5,dy+7.8,dz-29,1.36,0xff982a,animations)
   balloon(scene,dx-29,dy+13,dz-59,2.3,0x7439dd,animations)
   balloon(scene,dx+20,dy+6,dz-71,2.6,0xff652b,animations)
-  return {clouds:bank,mountains:range.mesh()}
+  return {clouds:bank,mountains:range.mesh(),selectClouds}
 }
-function chevrons(b,x,y,z,s,tint,dy=0){
-  for(let i=0;i<2;i++){
-    for(const a of [-1,1]){
-      b.box(tint,x+a*.399*s,y+.02,z+s*(i*.66-.23),.97*s,.025,.32*s,0,a*-.58,dy)
-    }
+const plane=new T.PlaneGeometry(),stripe=plane.clone().rotateX(-pi/2)
+function arrow(b,x,y,z,s,tint){
+  b.triangle([x,y,z-.62*s],[x-.65*s,y,z+.41*s],[x+.65*s,y,z+.41*s],tint)
+}
+function pad(b,x,y,z,r,spring){
+  // A continuous bevel around a flat octagon. No buried caps.
+  const rim=(radius,height)=>Array.from({length:8},(_,i)=>
+    [x+radius*Math.sin(i*pi/4),y+height,z+radius*Math.cos(i*pi/4)])
+  const base=spring?rim(r,0):null
+  const edge=spring?rim(.94*r,.13):rim(r,0)
+  const h=spring?.2:.055,top=rim(r*(spring?.8:.87),h)
+  for(let i=0;i<8;i++){
+    const j=(i+1)%8
+    if(spring)b.quad(base[i],base[j],edge[j],edge[i],0x333670)
+    b.quad(edge[i],edge[j],top[j],top[i],spring?0xff3c80:0xffffff)
   }
+  for(let i=1;i<7;i++)b.triangle(top[0],top[i],top[i+1],spring?0x512cb8:0x00bbb0)
+  arrow(b,x,y+h+.032,z,.74*r,spring?0xffea59:0xe5fffc)
+}
+function leaf(b,a,c,tip,tint){
+  b.triangle(a,c,tip,tint)
+  b.triangle(c,a,tip,tint)
 }
 function decor(b,x,y,z,w,d,p,theme,r,home){
   for(const side of [-1,1]){
@@ -288,16 +327,19 @@ function decor(b,x,y,z,w,d,p,theme,r,home){
       const u=edge-side*r()*.47,v=z+(r()-.5)*(d-1)
       if(home&&n%3===1&&theme!==1){
         const h=.18+r()*.26
-        b.box(p.tree,u,y+h/2,v,.042,h,.042)
+        for(const a of [0,pi])b.add(plane,p.tree,u,y+h/2,v,.044,h,1,0,a)
         const petal=n%2===1?0xfffdde:0xff5c45
         for(let i=0;i<4;i++){
           const a=i*pi/2
-          b.ball(petal,u+.09*Math.sin(a),y+h+.085*Math.cos(a),v,.09,.09,.07)
+          const dx=.082*Math.cos(a),dy=.082*Math.sin(a)
+          leaf(b,[u+dx,y+h-dy,v],[u-dx,y+h+dy,v],[u+2.3*dy,y+h+2.3*dx,v-.035],petal)
         }
         b.ball(0xffb613,u,y+h,v+.04,.073)
       }else for(let k=-1;k<=1;k++){
         const h=.13+r()*.23
-        b.cyl(theme===1?0x8deefb:k===0?p.leaf:p.lip,u+.09*k,y+h*.38,v+.045*k,0,.072,h,4,-k*.52)
+        const a=u+.07*k
+        leaf(b,[a-.072,y,v-.053*k],[a+.072,y,v+.053*k],[a+.115*k,y+h,v-.055],
+          theme===1?0x8deefb:k===0?p.leaf:p.lip)
       }
     }
     if(!home) continue
@@ -316,29 +358,42 @@ function decor(b,x,y,z,w,d,p,theme,r,home){
   }
 }
 function flag(b,x,y,z){
-  b.cyl(0x275f85,x,y+1.47,z,.055,.082,3)
-  b.cyl(0xffe3a8,x,y+.21,z,.13,.18,.41)
+  b.cyl(0x275f85,x,y+1.47,z,.055,.082,3,4,0,0,0,true)
+  b.cyl(0xffe3a8,x,y+.21,z,.13,.18,.41,4)
   b.ball(0xffd120,x,y+3.02,z,.125)
   b.box(0xff3752,x+.68,y+2.41,z,1.32,.88,.08)
-  b.box(0xffd88c,x+.15,y+2.41,z+.05,.11,.88,.035)
-  b.box(0xfff9ef,x+.68,y+2.4,z+.05,.41,.41,.04,pi/4)
+  b.add(plane,0xffd88c,x+.15,y+2.41,z+.07,.11,.88,1)
+  b.add(plane,0xfff9ef,x+.68,y+2.4,z+.07,.41,.41,1,pi/4)
 }
 function gateway(b,x,y,z,w){
   const a=Math.min(2.15,w/2-.09)
   for(const n of [-1,1]){
-    b.cyl(0xff8824,x+a*n,y+1.9,z,.12,.16,3.8)
+    b.cyl(0xff8824,x+a*n,y+1.9,z,.12,.16,3.8,5,0,0,0,true)
     b.ball(0xffd304,x+a*n,y+4,z,.26)
   }
   for(let i=0;i<12;i++)for(let j=0;j<3;j++){
-    b.box((i+j)%2?0xffffff:0x152445,x-a+(i+.5)*a/6,y+3+j*.31,z,a/6,.315,.13)
+    for(const angle of [0,pi])
+      b.add(plane,(i+j)%2?0xffffff:0x152445,x-a+(i+.5)*a/6,y+3+j*.31,z,a/6,.31,1,0,angle)
   }
+}
+// A single three-sided profile gives the ring a bright bevel and an amber rim.
+export function addRing(b,x,y,z,yaw=0){
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  const point=(u,v,d)=>[x+u*c+d*s,y+v,z+d*c-u*s]
+  const rim=(r,d)=>Array.from({length:12},(_,i)=>point(r*Math.cos(i*pi/6),r*Math.sin(i*pi/6),d))
+  const inner=rim(.392,-.066),edge=rim(.625,-.066),shine=rim(.535,.116)
+  for(let i=0;i<12;i++){
+    const j=(i+1)%12
+    b.quad(edge[i],edge[j],shine[j],shine[i],0xffac04)
+    b.quad(shine[i],shine[j],inner[j],inner[i],0xffe748)
+    b.quad(inner[i],inner[j],edge[j],edge[i],0xffc117)
+  }
+  b.quad(point(-.36,.58,.14),point(-.425,.39,.14),point(-.36,.22,.14),point(-.29,.39,.14),0xffffe3)
+  b.quad(point(-.36,.46,.14),point(-.51,.39,.14),point(-.36,.32,.14),point(-.21,.39,.14),0xffffe3)
 }
 function gold(){
   const b=new Batch()
-  b.add(new T.TorusGeometry(.51,.115,4,12),0xffad07,0,0,0,1,1,1)
-  b.add(new T.TorusGeometry(.51,.062,4,12),0xffef53,0,0,.07,1,1,1)
-  b.ball(0xfffee6,-.33,.4,.11,.08,.18,.05,-.48)
-  b.ball(0xfffee6,-.33,.4,.11,.155,.055,.055,-.48)
+  addRing(b,0,0,0)
   return b.mesh(new T.MeshLambertMaterial({vertexColors:true,emissive:0x955300}))
 }
 
@@ -351,15 +406,15 @@ function spikes(b,v){
   b.box(0xff384a,x,y+.12,z,width+.06,.08,.76)
   for(let i=0;i<count;i++){
     const u=x+(i-(count-1)/2)*step
-    b.cyl(0xff392d,u,y+.32,z,step*.22,step*.5,.34,6)
-    b.cyl(0xfff3c5,u,y+.61,z,0,step*.22,.25,6)
+    b.cyl(0xff392d,u,y+.32,z,step*.22,step*.5,.34,4,0,pi/4,0,true)
+    b.cyl(0xfff3c5,u,y+.615,z,0,step*.22,.25,4,0,pi/4,0,true)
   }
 }
 function sweeper(b,v,animations){
   const {x,y,z}=v,r=armRadius(v)
   for(let i=0;i<16;i++){
     const a=i*pi/8
-    b.box(i%2?0xffec96:0xf65b20,x+r*Math.sin(a),y+.018,z+r*Math.cos(a),r*.31,.035,.1,0,a)
+    b.add(stripe,i%2?0xffec96:0xf65b20,x+r*Math.sin(a),y+.032,z+r*Math.cos(a),r*.31,1,.1,0,a)
   }
   b.cyl(0x3c2c68,x,y+.15,z,.23,.35,.3,8)
   const arm=new Batch()
@@ -412,22 +467,11 @@ export function platformMesh(v,theme=0,r=random(7),animations){
   else if(!ice&&!spring)decor(b,x,y,z,w,d,palette,theme,r,home&&w>=6&&d>=6)
   const padStart=b.positions.length/9
   if(ice){
-    for(let k=-1;k<=1;k++)b.box(0xd3ffff,x+k*w*.22,y+.015,z,w*.06,.02,d*.49,0,.42)
+    const s=Math.min(w,d,6)
+    for(let k=-1;k<=1;k++)b.add(stripe,0xd3ffff,x+k*s*.17,y+.032,z,s*.05,1,s*.41,0,.42)
   }
-  if(home&&d>=6&&w>=6) for(const k of [-1,1])chevrons(b,x+k*w*.192,y,z-d*.33,.66,theme===1?0x4192dc:0xffffcd)
-  if(check){
-    const s=Math.min(w,d)*.34
-    b.cyl(0xffffff,x,y+.016,z,s,s,.03,8)
-    b.cyl(0x00bbb0,x,y+.04,z,s*.9,s*.9,.03,8)
-    chevrons(b,x,y+.055,z,s*.57,0xe5fffc)
-  }
-  if(spring){
-    const s=Math.min(w,d)*.44
-    b.cyl(0x333670,x,y+.04,z,s,s,.12,8)
-    b.cyl(0xff3c80,x,y+.12,z,s*.91,s*.91,.09,8)
-    b.cyl(0x512cb8,x,y+.18,z,s*.81,s*.81,.05,8)
-    chevrons(b,x,y+.21,z,.67*s,0xffea59)
-  }
+  if(home&&d>=6&&w>=6)for(const k of [-1,1])arrow(b,x+k*w*.192,y+.032,z-d*.33,.69,theme===1?0x4192dc:0xffffcd)
+  if(check||spring)pad(b,x,y,z,Math.min(w,d,5.5)*(spring?.34:.27),spring)
   const padEnd=b.positions.length/9
   if(check)flag(b,x-w*.33,y,z-d*.22)
   if(type==='finish')gateway(b,x,y,z,w)

@@ -37,21 +37,22 @@ function curved(batch,material=paint){
   return batch.mesh(material)
 }
 function strip(b,x,y,z,w,d,color){
-  const nx=Math.ceil(w/1.6),nz=Math.ceil(d/2)
+  const nx=Math.ceil(w/2),nz=Math.ceil(d/2)
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
     const x0=x-w/2+i*w/nx,x1=x0+w/nx,z0=z-d/2+j*d/nz,z1=z0+d/nz
     b.quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],color)
   }
 }
 function arrow(b,x,y,z,col){
-  for(const s of [-1,1])b.quad([x,y,z-.52],[x+s*.9,y,z],[x+s*.9,y,z+.36],[x,y,z-.16],col)
+  b.triangle([x,y,z-.39],[x-.66,y,z+.25],[x+.66,y,z+.25],col)
 }
 
 function sky(scene,rng){
-  const dome=new T.Mesh(new T.SphereGeometry(119,16,12),new T.ShaderMaterial({
+  // The sky shader only needs a direction, so a camera-centred cube suffices.
+  const dome=new T.Mesh(new T.BoxGeometry(2,2,2),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;void main(){
-      dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      dir=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}`,
     fragmentShader:`varying vec3 dir;void main(){
       vec3 v=normalize(dir);
       float a=v.x*.9+v.y*.42+sin(v.z*5.)*.08;
@@ -59,6 +60,7 @@ function sky(scene,rng){
       sky+=vec3(.20,.056,.16)*pow(max(0.,1.-abs(a-.22)),6.);
       gl_FragColor=vec4(sky,1.);}`
   }))
+  dome.frustumCulled=false
   scene.add(dome)
   const stars=[]
   for(let i=0;i<1600;i++){
@@ -69,7 +71,7 @@ function sky(scene,rng){
   g.setAttribute('position',new T.Float32BufferAttribute(stars,3))
   scene.add(new T.Points(g,new T.PointsMaterial({size:1.45,sizeAttenuation:false,color:0xfff4ff})))
   const orbs=new Batch()
-  const sphere=new T.IcosahedronGeometry(1,1),ring=new T.TorusGeometry(1,.047,4,22)
+  const sphere=new T.IcosahedronGeometry(1,1),ring=new T.TorusGeometry(1,.055,3,20)
   for(const [x,y,z,r,c] of [[-24,-11,-51,6.5,0xff9377],[23,-6,-49,3.9,0x99d3ff],
     [-18,-65,-18,7,0x78f3dd],[23,-41,47,10,0xffb145],[-27,32,36,6,0xc18fff]]){
     orbs.add(sphere,c,x,y,z,r,r,r)
@@ -87,6 +89,8 @@ function planet(scene,rng){
   globe.position.y=-RADIUS
   scene.add(globe)
   const road=new Batch(),groves=new Batch()
+  // Both ends of each trunk are buried in the knoll and the foliage.
+  const trunk=new T.CylinderGeometry(.16,.21,1.6,4,1,true)
   for(let i=0;i<60;i++){
     const z=-i*2-1
     strip(road,0,0,z,12,2,i%2?0x4470a9:0x426ba1)
@@ -98,9 +102,9 @@ function planet(scene,rng){
       const x=s*(12.2+rng()*6),k=.6+rng()*1.2
       groves.ball(0x116b9c,x,.05,z,1.6*k,.9*k,1.9*k)
       if(i%2){
-        groves.cyl(0x173d77,x,.8,z,.16,.21,1.6,5)
-        groves.cyl(i%3?0x17ae89:0xd45091,x,1.8,z,0,.88*k,2.4*k)
-        groves.cyl(i%3?0x8bf8b0:0xffb0c9,x,2.8,z,0,.58*k,1.7*k)
+        groves.add(trunk,0x173d77,x,.8,z,1,1,1)
+        groves.cyl(i%3?0x17ae89:0xd45091,x,1.8,z,0,.88*k,2.4*k,5)
+        groves.cyl(i%3?0x8bf8b0:0xffb0c9,x,2.8,z,0,.58*k,1.7*k,5)
       }
       if(i%3===1){
         groves.box(0x1a325f,s*10.8,.6,z,.3,1.2,.3)
@@ -140,15 +144,31 @@ function platform(p,index){
   const top=y+.035
   strip(b,x,top,z,w,d,color)
   if(y>0){
-    const h=ghost?.23:top+.15
-    for(let n=0;n<Math.ceil(d);n++){
-      const a=z-d/2+n+.5
-      b.box(wall?(n%2?0x4939ab:0x513fc0):0x283876,x,top-h*.5-.025,a,w,h-.05,1)
-      b.box(color,x,top-.1,a,w+.03,.18,1)
-      if(wall){
-        b.box(0x2ad8ff,x,.46,a,w+.04,.18,1)
-        if(n%3===0)for(const s of [-1,1])
-          b.box(0xadfaff,x,2.15+s*.28,a,w+.07,.21,.95,0,0,-s*.72)
+    // A single shell has no internal box ends or overlapping caps. Match
+    // the edge samples of the top so the curvature cannot leave cracks.
+    const bottom=ghost?top-.23:-.15
+    const nx=Math.ceil(w/2),nz=Math.ceil(d/2)
+    const purple=[0x513fc0,0x4939ab]
+    const bands=wall?[[.37,...purple],[.55,0x2ad8ff],[top-.19,...purple],[top,color]]
+      :[[top-.19,0x283876],[top,color]]
+    if(ghost)strip(b,x,bottom,z,w,d,0x283876)
+    for(const sign of [-1,1]){
+      const side=x+sign*w/2,end=z+sign*d/2
+      let low=bottom
+      for(const [high,tint,alternate=tint] of bands){
+        for(let i=0;i<nx;i++){
+          const a=x-w/2+i*w/nx,c=a+w/nx
+          b.quad([a,low,end],[c,low,end],[c,high,end],[a,high,end],tint)
+        }
+        for(let i=0;i<nz;i++){
+          const a=z-d/2+i*d/nz,c=a+d/nz
+          b.quad([side,low,a],[side,low,c],[side,high,c],[side,high,a],i%2?alternate:tint)
+        }
+        low=high
+      }
+      if(wall)for(let n=0;n<d;n+=3){
+        const u=side+sign*.03,v=z-d/2+n+.5
+        b.triangle([u,2.15,v-.4],[u,1.75,v+.35],[u,2.55,v+.35],0xadfaff)
       }
     }
   }
@@ -168,7 +188,7 @@ export function buildOrbit(scene,camera,level){
   sky(scene,rng)
   planet(scene,rng)
   const pads=[],indices=[],blocks=new Batch()
-  const hoop=new T.TorusGeometry(.73,.128,6,18)
+  const hoop=new T.TorusGeometry(.73,.128,4,16)
   const amber=new T.MeshLambertMaterial({color:0xffc326,emissive:0x874710,flatShading:true})
   level.platforms.forEach((p,i)=>{
     if(p.type==='start'||p.type==='gate')return

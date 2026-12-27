@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Batch, random } from './geometry.js'
-import { platformMesh } from './world.js'
+import { addRing, platformMesh } from './world.js'
 import { generateIslands } from './islands.js'
 import { createReachView } from './reach-view.js'
 import { createDaylight, localHour, previewMinutes } from './daylight.js'
@@ -847,8 +847,7 @@ function createPreview() {
 
   function addCoin(marks,p) {
     if (!hasCoin(p)) return
-    marks.add(ring,0xffb000,p.x,p.y+1.17,p.z,1,1,1,0,.54)
-    marks.add(highlight,0xffe552,p.x+.057,p.y+1.17,p.z+.092,1,1,1,0,.54)
+    addRing(marks,p.x,p.y+1.17,p.z,.54)
   }
 
   function connect(marks,p,q) {
@@ -1031,9 +1030,6 @@ function createPreview() {
   previewClock(render)
   return {update,pulse,reach}
 }
-
-const ring = new THREE.TorusGeometry(.56,.15,4,12)
-const highlight = new THREE.TorusGeometry(.56,.06,4,12)
 
 setupTelegram(() => {
   if (libraryBack()) return

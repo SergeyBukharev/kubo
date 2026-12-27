@@ -21,7 +21,8 @@ function recorder(){
 }
 
 test('clouds occlude mountains in the same depth pass and drift independently',()=>{
-  const renderer=recorder(),camera=new T.PerspectiveCamera()
+  const renderer=recorder(),camera=new T.OrthographicCamera(-500,500,500,-500,.1,1400)
+  camera.position.z=500
   const world=buildWorld(new T.Scene(),levels[0],renderer,12)
   world(0,camera,[])
   const landscape=renderer.draws[0].children.filter(node=>node.isMesh)
@@ -39,16 +40,35 @@ test('clouds occlude mountains in the same depth pass and drift independently',(
     return matrix.invert()
   })
   // Check the whole base rim at both extremes of the wind. Leave margin
-  // inside the unit sphere to account for the low-poly approximation.
+  // inside each octahedron, whose faces have constant Manhattan distance.
   const vertices=range.attributes.position,point=new T.Vector3(),local=new T.Vector3()
   for(const drift of [-3,3]){
     for(let i=0;i<vertices.count;i++){
       point.fromBufferAttribute(vertices,i)
       if(point.y!==range.boundingBox.min.y)continue
       point.x-=drift
-      assert.ok(inverse.some(m=>local.copy(point).applyMatrix4(m).lengthSq()<.84**2))
+      assert.ok(inverse.some(m=>local.copy(point).applyMatrix4(m).manhattanLength()<1.06))
     }
   }
+})
+
+test('cloud instances follow the camera and reappear in a full overview',()=>{
+  const renderer=recorder(),camera=new T.PerspectiveCamera(60,.5,.1,250)
+  camera.position.set(0,4,6)
+  const world=buildWorld(new T.Scene(),levels[0],renderer,12)
+  world(0,camera,[])
+  const bank=renderer.draws[0].children.find(m=>m.isInstancedMesh)
+  const total=bank.instanceMatrix.count
+  assert.ok(bank.count>10&&bank.count<total*.65)
+  const visible=bank.count
+  camera.rotation.y=Math.PI
+  world(0,camera,[])
+  assert.ok(bank.count<visible)
+  const wide=new T.OrthographicCamera(-500,500,500,-500,.1,1400)
+  wide.position.z=500
+  world(0,wide,[])
+  assert.equal(bank.count,total)
+  assert.equal(bank.geometry.attributes.position.count/3,8)
 })
 
 test('sky follows an off-centre perspective camera in the editor',()=>{
@@ -69,6 +89,7 @@ test('Rings share one draw and picking them up or restarting updates the batch',
   const world=buildWorld(scene,levels[0],recorder(),12)
   const batch=scene.children.find(mesh=>mesh.name==='rings'&&mesh.isInstancedMesh)
   assert.ok(batch)
+  assert.ok(batch.geometry.attributes.position.count/3<=100)
   for(const [coins,n] of [[[],6],[[1,2],4],[[1,2,4,5,8,9],0],[[],6]]){
     world(0,camera,coins)
     assert.equal(batch.count,n)

@@ -35,22 +35,34 @@ function observeFrame(){
   }
 }
 
-export async function benchmark(url){
+async function firstFrame(browser,url,width,height){
+  const context=await browser.newContext({
+    viewport:{width,height},deviceScaleFactor:.75,isMobile:width<600,hasTouch:width<600
+  })
+  try{
+    const page=await context.newPage()
+    await page.addInitScript(observeFrame)
+    await page.goto(url,{waitUntil:'commit'})
+    return await (await page.waitForFunction(()=>window.benchmarkResult)).jsonValue()
+  }finally{await context.close()}
+}
+
+export async function benchmark(url,allLevels=false){
   const options={args:['--enable-unsafe-swiftshader','--use-angle=swiftshader'],executablePath:process.env.BROWSER_PATH}
   const browser=await chromium.launch(options).catch(()=>chromium.launch({...options,channel:'chrome'}))
   const runs=[]
   try{
-    for(let i=0;i<3;i++){
-      const context=await browser.newContext({
-        viewport:{width:390,height:844},deviceScaleFactor:.75,isMobile:true,hasTouch:true
-      })
-      const page=await context.newPage()
-      await page.addInitScript(observeFrame)
-      await page.goto(url,{waitUntil:'commit'})
-      const result=await page.waitForFunction(()=>window.benchmarkResult)
-      runs.push(await result.jsonValue())
-      await context.close()
+    if(allLevels){
+      console.log('viewport level triangles calls')
+      const course=new URL(url)
+      for(const [w,h] of [[390,844],[1280,720]])for(let i=1;i<=5;i++){
+        course.searchParams.set('level',i)
+        const {triangles,calls}=await firstFrame(browser,course.href,w,h)
+        console.log(w+'x'+h,i,triangles,calls)
+      }
+      return
     }
+    for(let i=0;i<3;i++)runs.push(await firstFrame(browser,url,390,844))
   }finally{await browser.close()}
   console.log(url, '· Chromium/SwiftShader · 390×844 @ 0.75 · 3 cold contexts')
   for(const key of Object.keys(runs[0])){
@@ -61,12 +73,13 @@ export async function benchmark(url){
 }
 
 if(import.meta.main){
-  const url=process.argv[2]
-  if(url)await benchmark(url)
+  const allLevels=process.argv.includes('--levels')
+  const url=process.argv.slice(2).find(arg=>arg!=='--levels')
+  if(url)await benchmark(url,allLevels)
   else {
     const {startServer}=await import('../server.mjs')
     const local=await startServer({host:'127.0.0.1',port:0,dbPath:':memory:',requireTelegram:false,botUsername:'',botToken:''})
-    try{await benchmark(local.url)}
+    try{await benchmark(local.url,allLevels)}
     finally{await local.close()}
   }
 }

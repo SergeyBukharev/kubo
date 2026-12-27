@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {createPlayer,stepPlayer,TICK,canAttach,respawn,resetPlayer} from '../public/physics.js'
 import {orbit,CIRCUIT,orbitPad} from '../public/orbit.js'
 import {playableLevel} from '../public/levels.js'
-import {Vector3,Quaternion,PerspectiveCamera,Scene} from 'three'
+import {Color,Vector3,Quaternion,PerspectiveCamera,Scene} from 'three'
 import {project,frame,unproject,buildOrbit} from '../public/orbit-world.js'
 
-test('Orbit skips hidden rings and keeps the initial scenery below 22k triangles',()=>{
+test('Orbit skips hidden rings and keeps the initial scenery below 14k triangles',()=>{
   const camera=new PerspectiveCamera(57,1.55,.075,190),scene=new Scene()
   const view=buildOrbit(scene,camera,orbit),p=createPlayer(orbit)
   view.follow(1,p,0,0,0)
@@ -16,12 +16,52 @@ test('Orbit skips hidden rings and keeps the initial scenery below 22k triangles
   const initial=rings.count
   const triangles=scene.children.filter(m=>m.isMesh).reduce((sum,m)=>
     sum+(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count,0)
-  assert.ok(triangles<22000,String(triangles))
+  assert.ok(triangles<14000,String(triangles))
   view.update(0,camera,[4],p)
   assert.equal(rings.count,initial-1)
   view.follow(1,{...p,z:-CIRCUIT},0,0,0)
   view.update(0,camera,[],p)
   assert.equal(rings.count,initial)
+})
+
+test('Each road, spring and wall marking uses one forward-facing triangle',()=>{
+  const scene=new Scene(),color=new Color()
+  buildOrbit(scene,new PerspectiveCamera(),orbit)
+  const counts=new Map([[0x97faff,0],[0xfff0bd,0],[0xadfaff,0]])
+  for(const m of scene.children){
+    const g=m.geometry,colors=g?.attributes.color
+    if(!colors)continue
+    for(let i=0;i<(g.index?.count??colors.count);i+=3){
+      const vertex=j=>g.index?g.index.getX(i+j):i+j
+      const tint=color.fromBufferAttribute(colors,vertex(0)).getHex()
+      if(!counts.has(tint))continue
+      const [tip,left,right]=[0,1,2].map(j=>
+        unproject(new Vector3().fromBufferAttribute(g.attributes.position,vertex(j)),0))
+      assert.ok(tip.z<left.z&&Math.abs(left.z-right.z)<1e-4)
+      assert.ok(left.distanceTo(right)<1.6)
+      counts.set(tint,counts.get(tint)+1)
+    }
+  }
+  const walls=orbit.platforms.filter(p=>p.type==='wall')
+  const arrows=walls.reduce((n,p)=>n+2*Math.ceil(p.d/3),0)
+  assert.deepEqual([...counts.values()],[20,3,arrows])
+})
+
+test('Web rays still hit curved wall sides, caps and roof after removing interior faces',()=>{
+  const camera=new PerspectiveCamera(60,1,.075,190)
+  const view=buildOrbit(new Scene(),camera,orbit)
+  const index=orbit.platforms.findIndex(p=>p.type==='wall')
+  const {x,y,z,w,d}=orbit.platforms[index]
+  for(const [dx,dy,dz] of [[w/2,2.15,0],[-w/2,.46,0],[0,3,-d/2],[0,3,d/2],[0,y,0]]){
+    const target=project(new Vector3(),x+dx,dy,z+dz)
+    camera.position.copy(project(new Vector3(),x+dx*4,dy===y?y+2:dy,z+dz*1.25))
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    const hit=view.pick({...createPlayer(orbit),x,z},400,400,800,800)
+    assert.ok(hit?.valid)
+    assert.equal(hit.point.i,index)
+    assert.ok(Math.hypot(hit.point.x-x-dx,hit.point.y-dy,hit.point.z-z-dz)<.1)
+  }
 })
 
 test('The track and the local up vector curve through 360° with no seam',()=>{

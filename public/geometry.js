@@ -46,30 +46,30 @@ export class Batch {
   ball(tint,x,y,z,w,h=w,d=w,rz=0,ry=0){
     this.add(sphere,tint,x,y,z,w,h,d,rz,ry)
   }
-  cyl(tint,x,y,z,top,bottom,height,sides=6,rz=0,ry=0,rx=0){
+  cyl(tint,x,y,z,top,bottom,height,sides=6,rz=0,ry=0,rx=0,open=false){
     const ratio=bottom>0?top/bottom:1
-    this.add(cache('column'+ratio+'n'+sides,()=>new T.CylinderGeometry(ratio,1,1,sides)),tint,x,y,z,bottom,height,bottom,rz,ry,rx)
+    this.add(cache('column'+ratio+'n'+sides+open,()=>new T.CylinderGeometry(ratio,1,1,sides,1,open)),tint,x,y,z,bottom,height,bottom,rz,ry,rx)
   }
   // Octagonal footprint, cut corners and a tapered cross-section.
-  slab(x,y,z,w,d,h,cut,ratio,top,side=top) {
+  slab(x,y,z,w,d,h,cut,ratio,top,side=top,bottom=side) {
     const a=w/2,b=d/2,c=Math.min(cut,a*.8,b*.8)
     const vertices=[[-a+c,-b],[-a,-b+c],[-a,b-c],[-a+c,b],[a-c,b],[a,b-c],[a,-b+c],[a-c,-b]]
     const high=vertices.map(([u,v])=>[x+u,y,z+v])
     const low=vertices.map(([u,v])=>[x+u*ratio,y-h,z+v*ratio])
     for(let i=1;i<7;i++){
-      this.triangle(high[0],high[i],high[i+1],top)
-      this.triangle(low[0],low[i+1],low[i],side)
+      if(top!==null)this.triangle(high[0],high[i],high[i+1],top)
+      if(bottom!==null)this.triangle(low[0],low[i+1],low[i],bottom)
     }
     for(let i=0;i<8;i++){
       const j=(i+1)%8
       this.quad(high[j],high[i],low[i],low[j],side)
     }
   }
-  mesh(material=matte){
+  mesh(material=matte,normals=!material.isMeshBasicMaterial){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
-    g.computeVertexNormals()
+    if(normals)g.computeVertexNormals()
     g.computeBoundingSphere()
     return new T.Mesh(g,material)
   }

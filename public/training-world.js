@@ -19,12 +19,13 @@ function painter(batch,x,y,z,nx=0,nz=0){
       for(const offset of [0,3,15])bottom.toArray(batch.colors,first+offset)
     }
   }
-  function arrow(tint,u,v,s,dir){
-    for(const side of [-1,1]){
-      rect(tint,u-dir*.225*s*side,v-.24*s*side,.35*s,.48*s,.026,dir*.45*s*side)
-    }
+  // A perpendicular base keeps the winding front-facing in all directions.
+  function arrow(tint,u,v,du,dv,span){
+    const a=u-du/2,b=v-dv/2,r=span/(2*Math.hypot(du,dv))
+    batch.triangle(point(u+du/2,v+dv/2,.026),
+      point(a-r*dv,b+r*du,.026),point(a+r*dv,b-r*du,.026),tint)
   }
-  // Stencilled seven-segment lane numbers are geometry, including in the APK.
+  // Join aligned vertical segments into a single stroke.
   function number(value,u,v,s,tint){
     const digits=String(value).padStart(2,'0')
     for(let i=0;i<digits.length;i++){
@@ -32,8 +33,12 @@ function painter(batch,x,y,z,nx=0,nz=0){
       const bits=[119,36,93,109,46,107,123,37,127,111][digits[i]]
       for(let row=0;row<3;row++)if(bits&(1<<(row*3)))
         rect(tint,center,v+(.44-row*.44)*s,.57*s,.13*s,.035)
-      for(let row=0;row<2;row++)for(let col=0;col<2;col++)
-        if(bits&(1<<(row*3+1+col)))rect(tint,center+(col-.5)*.44*s,v+(.22-row*.44)*s,.13*s,.32*s,.035)
+      for(let col=0;col<2;col++){
+        const upper=bits&(2<<col),lower=bits&(16<<col)
+        if(!upper&&!lower)continue
+        const both=upper&&lower,offset=both ? 0 : upper ? .22 : -.22
+        rect(tint,center+(col-.5)*.44*s,v+offset*s,.13*s,(both ? .76 : .32)*s,.035)
+      }
     }
   }
   return {rect,arrow,number}
@@ -87,16 +92,15 @@ function obstacle(b,p,lane){
   const wall=type==='wall',start=type==='start'
   const top=painter(b,x,y,z)
   top.rect(wall?gold:start?0x0c879d:0x1ebbc2,0,0,w,d,0,0,wall?0xff9b24:start?0x0b456a:0x087489)
-  const across=w>d
   for(const s of [-1,1]){
     if(start)top.rect(0xff9c18,s*(w/2-.1),0,.2,d,.011)
     top.rect(white,s*(w/2-(start ? .25 : .16)),0,.105,d-.21,.012)
     top.rect(white,0,s*(d/2-.16),w-.43,.105,.012)
     const faces=[
-      [painter(b,x+s*w/2,0,z,s,0),d,s],
-      [painter(b,x,0,z+s*d/2,0,s),w,0]
+      [painter(b,x+s*w/2,0,z,s,0),d],
+      [painter(b,x,0,z+s*d/2,0,s),w]
     ]
-    for(const [face,width,side] of faces){
+    for(const [face,width] of faces){
       const cap=wall&&width<2
       face.rect(wall?(cap?gold:blue):steel,0,y/2,width,y,0,0,wall?(cap?0xff8716:0x17278f):ink)
       face.rect(ink,0,.14,width,.27,.009)
@@ -115,17 +119,10 @@ function obstacle(b,p,lane){
         for(let j=0;j<count;j++){
           const u=((j+.5)/count-.5)*width
           face.rect(0x194eac,u-width/count/2+.07,y/2,.085,y-.55,.017)
-          // Opposing walls are mirrored, so both guide runs towards −Z.
-          const direction=side||s
+          // Mirrored paint points down the same lane on both faces.
           const mid=2.98+(y-7)*.45
-          // A continuous band of double arrows reads well from grazing angles.
-          for(const k of [-1,1]){
-            const lean=direction*1.05
-            face.rect(k===direction?white:aqua,u+k*.58-.52*direction,mid-.6,.84,1.2,.026,lean)
-            face.rect(k===direction?white:aqua,u+k*.58+.53*direction,mid+.6,.84,1.2,.026,-lean)
-          }
-          for(const v of [1.36,y-.69])
-            face.rect(ink,u-width/count/2+.29,v,.11,.11,.026)
+          for(const k of [-1,1])
+            face.arrow(k===s?white:aqua,u+k*.62,mid,s*1.06,0,1.82)
         }
       }else{
         for(let i=-width/2+.35;i<width/2;i+=2.2)
@@ -135,12 +132,13 @@ function obstacle(b,p,lane){
     }
   }
   if(start){
-    for(const sign of [-1,1])for(const v of [3.6,5.25,6.9]){
-      for(const s of [-1,1])top.rect(white,sign>0?s*.55:0,sign*v,.42,.82,.025,-s*.55*sign)
-    }
+    for(const sign of [-1,1])for(const v of [3.6,5.25,6.9])
+      top.arrow(white,0,sign*v,0,sign*.72,1.32)
   }else if(!wall){
-    for(const s of [-1,1])for(let i=-.65;i<.8;i+=.65)
-      top.rect(gold,across?s*(w/2-.6):i,across?i:s*(d/2-.6),across?.38:.31,across?.31:.38,.026,.12)
+    for(const s of [-1,1]){
+      if(w>d)top.arrow(gold,s*(w/2-.7),0,s*.62,0,1.18)
+      else top.arrow(gold,0,s*(d/2-.7),0,s*.62,1.18)
+    }
   }
 }
 
@@ -157,33 +155,39 @@ function shell(b,{minX,maxX,minZ,maxZ,height:h}){
       face.rect(gold,0,3.92,width,.21,.015)
       face.rect(steel,0,8.88,width,.32,.015)
       face.rect(0x2c9aec,0,(h+9)/2,width,h-9,0,0,0xf8feff)
+      face.rect(steel,0,11.09,width,.14,.026)
       for(let i=0;i<width/5;i++){
         const u=i*5-width/2+2.5
         face.rect(0xa7b8cd,u-2.34,6.4,.29,4.64,.024)
         face.rect(white,u-2.45,6.4,.088,4.64,.029)
         face.rect(steel,u-2.37,12.5,.25,7,.028)
         face.rect(0x7fd5fc,u-1.8,12,.33,4.4,.021,1.2)
-        face.rect(steel,u,11.09,5,.14,.026)
         face.rect(ink,u,7.97,3.1,.37,.025)
         face.rect(white,u,8,2.8,.18,.03)
         if(i%3===1){
           face.rect(0xd1d0ca,u,5.72,3.1,1.54,.019)
-          for(let k=0;k<5;k++)face.rect(steel,u,5.24+k*.24,2.7,.12,.03)
+          for(let k=-1;k<=1;k++)face.rect(steel,u,5.72+k*.4,2.7,.2,.03)
         }else face.number(i+1,u,5.85,1.88,ink)
-        for(const dir of [-1,1])face.arrow(aqua,u+dir*.55,2.15,1.48,s)
+        for(const dir of [-1,1])face.arrow(aqua,u+dir*.46,2.15,.8*s,0,1.1)
       }
     }
   }
-  // Glazed ceiling, cross braces and industrial strip lights.
-  b.box(0x79c8ff,cx,h+.14,cz,w,.28,d)
-  for(let x=minX;x<=maxX;x+=5)b.box(steel,x,h-.12,cz,.18,.22,d)
+  // The closed hall only exposes the underside of the skylight. Give the
+  // cross braces two visible sides and paint each light on its lower face.
+  function underside(tint,x,y,z,width,depth){
+    const l=x-width/2,r=x+width/2,near=z+depth/2,far=z-depth/2
+    b.quad([l,y,far],[r,y,far],[r,y,near],[l,y,near],tint)
+  }
+  underside(0x79c8ff,cx,h,cz,w,d)
+  for(let x=minX;x<=maxX;x+=5)underside(steel,x,h-.12,cz,.18,d)
   for(let z=minZ;z<=maxZ;z+=5){
-    b.box(ink,cx,h-.35,z,w,.42,.3)
-    b.box(0xa9bfd9,cx,h-.59,z,w,.1,.38)
+    for(const s of [-1,1])
+      painter(b,cx,h-.29,z+s*.16,0,s).rect(ink,0,0,w,.58)
+    underside(0xa9bfd9,cx,h-.58,z,w,.32)
     for(const sign of [-1,1]){
       const x=cx+sign*w*.24
-      b.box(steel,x,h-.8,z,7.2,.4,.6)
-      b.box(0xfffeda,x,h-1,z,6.8,.12,.48)
+      underside(steel,x,h-.61,z,7.2,.64)
+      underside(0xfffeda,x,h-.63,z,6.8,.48)
     }
   }
 }

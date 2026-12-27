@@ -54,7 +54,7 @@ void main(){
   gl_FragColor=value;
 }`
 
-function cloudLayer(renderer,clouds,editor,mountains){
+function cloudLayer(renderer,clouds,editor,mountains,selectClouds){
   const layer=new T.Scene()
   const light=new T.HemisphereLight(0xffffff,0xc7d8ff,1.95)
   const sun=new T.DirectionalLight(0xfff8df,1.85)
@@ -97,6 +97,7 @@ function cloudLayer(renderer,clouds,editor,mountains){
     world.copy(camera.matrixWorld)
     projection.copy(camera.projectionMatrix)
     lastX=clouds.position.x
+    selectClouds?.(camera)
     const original=renderer.getRenderTarget()
     const alpha=renderer.getClearAlpha()
     renderer.getClearColor(clear)
@@ -161,13 +162,13 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function createDaylight(scene,{renderer,clouds,mountains,editor=false}){
+export function createDaylight(scene,{renderer,clouds,mountains,selectClouds,editor=false}){
   const key=new T.DirectionalLight(0xfff0d4,2.1)
   const fill=new T.HemisphereLight(0xfff9f3,0xb3c5f8,2)
   if(!editor){
     scene.fog=new T.FogExp2(0xbeeaff,.017)
   }
-  const cloud=cloudLayer(renderer,clouds,editor,mountains)
+  const cloud=cloudLayer(renderer,clouds,editor,mountains,selectClouds)
   const colors=Array.from({length:4},()=>new T.Color())
   const [sky,air,low,mist]=colors
   const uniforms={
