@@ -29,8 +29,9 @@
   <link rel="icon" sizes="48x48" href="./kubo-48.png" type="image/png">
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./finish.css">
   <link rel="stylesheet" href="./library.css">
-  <link rel="modulepreload" href="./chunk-WVUHMZLG.js">
+  <link rel="modulepreload" href="./chunk-KQ5YABN4.js"><link rel="modulepreload" href="./chunk-A5VFLONY.js"><link rel="modulepreload" href="./chunk-NHXA6UOP.js">
   <script type="module" src="./game.js"></script>
 </head>
 <body>
@@ -71,6 +72,8 @@
         <b id="speed">0,0</b><small>м/с</small><i></i><span id="technique">На старте</span>
       </div>
       <div class="glass" id="drillHint" hidden><svg><use href="#jump"/></svg><span>Беги вперёд и прыгни у стены слева</span></div>
+      <aside id="finishBoard" class="glass" aria-label="Финиш" aria-live="polite" hidden></aside>
+      <button id="lapMeter" type="button" class="glass" title="Обзор планеты" aria-label="Обзор планеты" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-32 12 12)"/></svg><b id="lapLabel">Круг 1</b><em><i></i></em><span></span></button>
       <div class="actions">
         <button class="glass square" id="refresh" title="Начать заново" aria-label="Перезапустить забег"><svg><use href="#turn"/></svg></button>
         <button id="party" class="glass" title="Игроки на сервере и приглашение" aria-label="Игроки на сервере и приглашение"><svg><use href="#people"/></svg><b id="count">1</b><i></i></button>
@@ -107,15 +110,16 @@
     </section>
     <section id="skins" hidden>
       <div id="identity"><img alt="" id="portrait" src="./cat.png" referrerpolicy="no-referrer"><div><strong id="nickname">Игрок</strong><small id="personal"></small></div></div>
+      <label id="runnerEdit">Ник в игре<input id="runnerName" autocomplete="off" spellcheck="false" maxlength="16" placeholder="Игрок" enterkeyhint="done"></label>
       <div id="choices" role="group" aria-label="Скины">
-        <button data-skin="dash" hidden><img fetchpriority="low" src="./dash.png" draggable="false" alt="">Дэш<svg><use href="#tick"/></svg></button>
+        <button data-skin="dash" data-ability="Ранец" hidden><img fetchpriority="low" src="./dash.png" draggable="false" alt="">Дэш<svg><use href="#tick"/></svg></button>
         <button data-skin="cat" data-ability="Замедление"><img src="./cat.png" draggable="false" alt="">Кот<svg><use href="#tick"/></svg></button>
         <button data-skin="human" data-ability="Планер"><img fetchpriority="low" src="./human.png" draggable="false" alt="">Человек<svg><use href="#tick"/></svg></button>
         <button data-skin="rabbit" data-ability="Прыжок ×3"><img fetchpriority="low" src="./rabbit.png" draggable="false" alt="">Кролик<svg><use href="#tick"/></svg></button>
         <button data-skin="spider" data-ability="Сеть · 28 м"><img fetchpriority="low" src="./spider.png" draggable="false" alt="">Паук<svg><use href="#tick"/></svg></button>
       </div>
       <div id="drillHelp" hidden>
-        <p>Разгонись вдоль стены и прыгни. Удерживай движение вперёд, чтобы бежать по стене. Второй прыжок оттолкнёт тебя от стены.</p>
+        <p>Прыгни вдоль стены и беги вперёд. Ранец включится сам и разгонит Дэша до 20 м/с. Прыгни ещё раз, чтобы оттолкнуться.</p>
       </div>
       <p id="powerHint"><span>Удерживай Shift.</span><span>Удерживай кнопку способности.</span> <span></span></p>
       <p id="webHint"><span>Держи ЛКМ, чтобы тянуться к цели. Отпусти для полёта по инерции. ПКМ вращает камеру.</span><span>Коснись острова или потяни кнопку паутины. Коснись кнопки ещё раз, чтобы отпустить нить.</span> Прыжок оттолкнёт тебя от нити.</p>
@@ -144,6 +148,7 @@
       <small id="shareNote" role="status"></small>
     </section>
     <section id="results" hidden>
+      <div id="finishPlace" hidden></div><canvas id="fireworks" aria-hidden="true" hidden></canvas>
       <div id="score"></div><p id="detail"></p>
       <button id="next" class="lime">Следующая трасса</button>
       <button id="again" class="soft">Ещё раз</button>
