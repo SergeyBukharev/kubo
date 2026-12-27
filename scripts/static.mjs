@@ -1,6 +1,7 @@
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync,unlinkSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
+import {inlineStyles} from './styles.mjs'
 
 const solo=!process.argv.includes('--server')
 const out=solo?'dist':'build'
@@ -26,7 +27,7 @@ for(const file of readdirSync('public')){
   const code=readFileSync(source,'utf8')
     .replace(/<script type="importmap">[^]*?<\/script>/,preload)
     .replace(/((?:src|href)="|url\()\/(?!\/)/g,'$1./')
-  writeFileSync(out+'/'+file,code)
+  writeFileSync(out+'/'+file,solo && file.endsWith('.html') ? inlineStyles(code) : code)
 }
 if(solo)writeFileSync('dist/.nojekyll','')
 else for(const file of readdirSync(out)){
