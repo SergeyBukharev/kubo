@@ -29,6 +29,7 @@ const mediaTypes = {
 
 function staticFile(path) {
   if (path === '/') return [assets, 'index.html'];
+  if (path === '/about/') return [assets, 'about/index.html'];
   if (!/^(?:\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)+$/.test(path)) return;
   if (!path.startsWith('/vendor/')) return [assets, path.slice(1)];
   if (path === '/vendor/three.module.js' || path === '/vendor/three.core.js') {
@@ -149,6 +150,10 @@ function requestHandler(store, verify, botUsername, trustProxy) {
       return publish(req, res, store, verify);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Метод не поддерживается.' });
+    if (path === '/about' || path === '/kubo/about' || path === '/kubo/about/') {
+      res.writeHead(302, {location:'/about/'});
+      return res.end();
+    }
     if (path === '/health') return json(res, 200, { ok: true });
     if (path === '/api/config') return json(res, 200, { botUsername });
     if (path.startsWith('/api/levels/')) {

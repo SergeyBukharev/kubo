@@ -34,7 +34,7 @@ const recordKey='best.'+(mapToken||levelId)
 let room=testing?newRoom():query.get('room')?.toUpperCase()||launch?.[2]||'OPEN'
 const automatic=room==='OPEN'
 const builtIn=/^[1-3]$/.test(levelId)
-const campaign=[...levels,training,orbit]
+const campaign=[...levels,training,orbit,{name:'Уровень 6',home:true}]
 const numbered=builtIn||practice||sphere
 const panel=$('panel')
 let level,scene,inputs,self,me,ws,connected=false,failed=false,screen='',toastTimer,ranking=[]
@@ -296,17 +296,22 @@ function saveTime(seconds){
   return improved
 }
 function courseMenu(){
-  const hints=['Зелёные острова','Снежные горы','Каньон','К золотому флагу','Один круг']
+  const hints=['Зелёные острова','Снежные горы','Каньон','К золотому флагу','Один круг','Комната кота']
   let completed=0
   const nodes=campaign.map((track,i)=>{
-    const id=i+1,best=record(id),link=document.createElement('a')
-    link.href='./?level='+id
+    const id=i+1,link=document.createElement('a')
+    let best=record(id)
+    if(track.home){
+      try{best=Number(JSON.parse(localGet('home.v1'))?.sessions)||0}catch{best=0}
+      link.id='focusRoom'
+    }
+    link.href=track.home?'./room.html':'./?level='+id
     if(track.training)link.id='trainingRoom'
     if(track.sphere)link.id='orbitRoom'
     if(id===Number(levelId))link.setAttribute('aria-current','page')
     if(best){link.classList.add('done');completed++}
     link.style.setProperty('--tile',i*25+'%')
-    const note=best?'Пройден · '+format(best):hints[i]
+    const note=best?(track.home?'Пройден · Фокус':'Пройден · '+format(best)):hints[i]
     link.setAttribute('aria-label',track.name+'. '+note)
     link.innerHTML='<span class="mapIsland"><b>'+id+'</b>'+(best?'<i><svg><use href="#tick"/></svg></i>':'')+
       '</span><span class="mapCaption"><strong>'+track.name+'</strong><small>'+note+'</small></span>'
@@ -320,7 +325,7 @@ $('course').onclick=$('choose').onclick=courseMenu
 $('list').onclick=e=>{
   const link=e.target.closest('a')
   if(!link||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
-  const id=Number(new URL(link.href).searchParams.get('level'))
+  const id=link.id==='focusRoom'?6:Number(new URL(link.href).searchParams.get('level'))
   const target=campaign[id-1]
   e.preventDefault()
   travel(link.href,target.name)
@@ -375,8 +380,9 @@ $('invite').onclick=async()=>{
 }
 $('private').onclick=()=>{location.href='/?level='+levelId+'&room='+newRoom()}
 const following=numbered&&!testing?campaign[Number(levelId)]:null
-const nextURL=()=>advanceURL(Number(levelId)+1,room,standalone)
-$('drillNext').onclick=()=>travel(nextURL(),orbit.name)
+const nextURL=()=>following?.home?'./room.html':advanceURL(Number(levelId)+1,room,standalone)
+$('drillNext').onclick=()=>travel(nextURL(),following.name)
+if(sphere)$('drillNext').lastChild.textContent=' В комнату · Уровень 6 →'
 function preloadNext(){
   if(!following||navigator.connection?.saveData)return
   const link=document.createElement('link')
@@ -492,6 +498,7 @@ function snapshot(data){
     if(p.finished&&!auth.finished)finish(p)
   }
   if(practice)$('drillNext').hidden=!p.goalTime
+  if(sphere)$('drillNext').hidden=!p.laps
   auth=p
   $('rings').textContent=p.coins.length
   // The server sends poses at 20 Hz. Start from its last confirmed pose,
@@ -656,6 +663,7 @@ function stopInput(){
   send({type:'input',...previous,seq})
 }
 export async function boot(loader){
+  if(levelId==='6'){location.replace('./room.html');return}
   loading=loader
   loading.step(1,'Собираем трассу…',practice?training.name:sphere?orbit.name:builtIn?levels[Number(levelId)-1].name:'Своя трасса')
   if(!practice&&!sphere&&!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
@@ -682,9 +690,10 @@ export async function boot(loader){
   updateCourse()
   $('total').textContent='/'+level.platforms.filter(hasCoin).length
   try{
+    const snow=level.theme===1&&!sphere&&!practice?await import('./snow.js'):null
     const orbitWorld=sphere?(await import('./orbit-world.js')).buildOrbit:null
     if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
-    scene=createScene($('view'),level,preview===null?null:preview/60,orbitWorld)
+    scene=createScene($('view'),level,preview===null?null:preview/60,orbitWorld,snow)
   }
   catch(e){console.error(e);return fail('Для игры нужен WebGL 2. Проверьте аппаратное ускорение и обновите браузер.')}
   $('view').addEventListener('webglcontextlost',()=>fail('Графический контекст потерян. Перезапустите трассу.'))

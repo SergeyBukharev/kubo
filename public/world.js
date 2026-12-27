@@ -453,7 +453,7 @@ function laser(b,v,animations){
   return mesh
 }
 
-export function platformMesh(v,theme=0,r=random(7),animations){
+export function platformMesh(v,theme=0,r=random(7),animations,powder=0){
   if(v.type==='ghost')return ghostMesh(v)
   const p=themes[theme]
   const b=new Batch()
@@ -472,7 +472,7 @@ export function platformMesh(v,theme=0,r=random(7),animations){
     const s=Math.min(w,d,6)
     for(let k=-1;k<=1;k++)b.add(stripe,0xd3ffff,x+k*s*.17,y+.032,z,s*.05,1,s*.41,0,.42)
   }
-  if(home&&d>=6&&w>=6)for(const k of [-1,1])arrow(b,x+k*w*.192,y+.032,z-d*.33,.69,theme===1?0x4192dc:0xffffcd)
+  if(home&&d>=6&&w>=6)for(const k of [-1,1])arrow(b,x+k*w*.192,y+.032+powder,z-d*.33,.69,theme===1?0x4192dc:0xffffcd)
   if(check||spring)pad(b,x,y,z,Math.min(w,d,5.5)*(spring?.34:.27),spring)
   const padEnd=b.positions.length/9
   if(check)flag(b,x-w*.33,y,z-d*.22)
@@ -480,7 +480,8 @@ export function platformMesh(v,theme=0,r=random(7),animations){
   // Logical surfaces share a draw call with the flags, plants and loose debris.
   const mesh=islandMesh(b)
   if(moving)mesh.add(moving)
-  mesh.userData.webFaces={terrainFaces,padStart,padEnd}
+  // On thick powder the raised start arrows are paint, not a web target.
+  mesh.userData.webFaces={terrainFaces,padStart,padEnd:powder?padStart:padEnd}
   return mesh
 }
 
@@ -557,7 +558,7 @@ function nightLights(scene,level){
   }
 }
 
-export function buildWorld(scene,level,renderer,preview=null,meshes){
+export function buildWorld(scene,level,renderer,preview=null,meshes,snowDepth){
   const theme=level.theme,p=themes[theme],r=random(7),animations=[]
   const backdrop=landscape(scene,p,theme,level,animations)
   const lighting=createDaylight(scene,{renderer,...backdrop})
@@ -572,7 +573,7 @@ export function buildWorld(scene,level,renderer,preview=null,meshes){
   scene.add(rings)
   const ghosts=[]
   for(const [i,v] of level.platforms.entries()){
-    const ground=platformMesh(v,theme,r,animations)
+    const ground=platformMesh(v,theme,r,animations,snowDepth?.(v))
     if(meshes)meshes[i]=ground
     ground.castShadow=ground.receiveShadow=v.type!=='ghost'
     scene.add(ground)

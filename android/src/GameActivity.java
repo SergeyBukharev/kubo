@@ -27,7 +27,7 @@ public final class GameActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(0xff8ad6ff);
+        frame.setBackgroundColor(0xff211c54);
         // Older Android versions fit the system bars and resize for the IME by default.
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -39,7 +39,7 @@ public final class GameActivity extends Activity {
             });
         }
         game = new WebView(this);
-        game.setBackgroundColor(0xff8ad6ff);
+        game.setBackgroundColor(0xff211c54);
         game.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);

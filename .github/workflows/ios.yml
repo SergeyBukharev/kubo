@@ -1,0 +1,40 @@
+name: Kubo iOS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node --test test/ios.test.mjs test/branding.test.mjs
+      - name: Build app for iPhone, iPad and Simulator
+        run: bash ios/build.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Kubo-iOS
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            ios/out/Kubo-Simulator.zip
+            ios/out/Kubo-iOS-unsigned.ipa
+            ios/out/SHA256SUMS
+      - name: Launch offline game and timer in iPhone Simulator
+        run: bash ios/simulator.sh
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Kubo-iOS-previews
+          path: ios/out/*.png
+          if-no-files-found: warn

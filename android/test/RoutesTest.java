@@ -19,6 +19,7 @@ public final class RoutesTest {
         check(home + map, Routes.launch(publicHome + map));
         check(home + "editor.html" + map, Routes.launch(publicHome + "editor.html" + map));
         check(true, Routes.page(home + "licenses.html"));
+        check(home + "room.html", Routes.launch(publicHome + "room.html"));
         check(false, Routes.page(home + "game.js"));
         check(false, Routes.page(publicHome));
         for (String bad : new String[] {null, "", "file:///kubo/index.html",

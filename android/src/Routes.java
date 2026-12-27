@@ -17,7 +17,7 @@ final class Routes {
 
     static boolean page(String url) {
         String path = asset(url);
-        return "index.html".equals(path) || "editor.html".equals(path) || "licenses.html".equals(path);
+        return "index.html".equals(path) || "room.html".equals(path) || "editor.html".equals(path) || "licenses.html".equals(path);
     }
 
     static String launch(String url) {

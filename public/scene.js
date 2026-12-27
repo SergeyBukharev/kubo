@@ -25,13 +25,14 @@ function shadowTexture(){
   stamp.magFilter=T.NearestFilter
   return stamp
 }
-export function createScene(canvas,level,preview=null,buildOrbit=null){
+export function createScene(canvas,level,preview=null,buildOrbit=null,weather=null){
   const {scene,renderer,fitRaster}=createRetroView(canvas)
   const camera=new T.PerspectiveCamera(57,1,.075,190)
   const shockwave=createShockwave(renderer)
   const meshes=[]
   const planet=buildOrbit?.(scene,camera,level)
-  const world=planet?.update??(level.training?buildTrainingWorld(scene,level,renderer):buildWorld(scene,level,renderer,preview,meshes))
+  const world=planet?.update??(level.training?buildTrainingWorld(scene,level,renderer):buildWorld(scene,level,renderer,preview,meshes,weather?.snowDepth))
+  const snow=weather?.createSnow(scene,level,meshes[0].material)
   const point3=(out,p)=>planet?planet.project(out,p.x,p.y,p.z):out.copy(p)
   let pick
   const labels=document.querySelector('#labels')
@@ -195,6 +196,7 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
         temp.z+=slot>=5?-Math.min(1.65,start.d*.4):.13
       }
       position.lerp(temp,mine||position.distanceToSquared(temp)>12?1:1-Math.exp(-dt*19))
+      snow?.press(runner,p,position,worldTime)
       // Greet the player at the start. The camera and input stay aligned with the course.
       const a=(p.started&&!p.finished?p.yaw:Math.PI)-rotation.y
       rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*17))
@@ -220,7 +222,7 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
       blob.visible=!overlap&&Number.isFinite(floor)
       if(blob.visible){
         blob.position.set(T.MathUtils.clamp(position.x,support.x-support.w/2,support.x+support.w/2),
-          floor+.048,T.MathUtils.clamp(position.z,support.z-support.d/2,support.z+support.d/2))
+          floor+.048+(weather?.snowDepth(support)??0),T.MathUtils.clamp(position.z,support.z-support.d/2,support.z+support.d/2))
         if(planet)planet.place(blob,temp.copy(blob.position).setY(floor+.103))
         blob.scale.setScalar(Math.max(.6,1.09-(position.y-floor)*.09))
         if(mine&&!p.grounded&&position.y-floor>.28){
@@ -241,6 +243,7 @@ export function createScene(canvas,level,preview=null,buildOrbit=null){
         }
       }
     }
+    snow?.update(worldTime,me)
     particles(dt)
     shockwave.render(scene,camera)
   }

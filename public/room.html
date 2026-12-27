@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#241c52">
+  <title>Комната кота · Уровень 6 · Kubo</title>
+  <meta name="description" content="Заведи таймер фокусировки, получи котомани и обустрой уютную комнату в Kubo.">
+  <meta property="og:title" content="Kubo · Комната кота">
+  <meta property="og:image" content="https://buharev.site/kubo/kubo-v3.jpg">
+  <meta property="og:description" content="Проведи время с котом и укрась комнату за заработанные котомани.">
+  <link rel="icon" href="/kubo-48.png?v=3">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/room.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+  <script type="module" src="/room.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="money" viewBox="0 0 24 24"><path d="M7 1h10v2h3v3h2v12h-2v3h-3v2H7v-2H4v-3H2V6h2V3h3Z" fill="#e58232"/><path d="M7 1h10v2h3v3h2v9h-2v3h-3v2H7v-2H4v-3H2V6h2V3h3Z" fill="#ffdf65"/><path fill="#fff8be" d="M7 2h8v2H8v2H5V4h2Z"/><path fill="#ca6b32" d="M6 8h2v3H6Zm4-2h2v3h-2Zm4 1h2v3h-2ZM9 12h2v-2h3v2h2v4h-3v-1h-2v1H8v-3h1Z"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v10a4 3.5 0 1 0 2 3V9l10-2v6a4 3.5 0 1 0 2 3V2Z"/></symbol>
+    <symbol id="shop" viewBox="0 0 24 24"><path d="M3 11v10h18V11M2 8l2-5h16l2 5v1a3.33 3.33 0 0 1-6.66 0 3.34 3.34 0 0 1-6.68 0A3.33 3.33 0 0 1 2 9ZM9 21v-6h6v6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></symbol>
+  </svg>
+  <header>
+    <a id="map" class="glass" href="./?view=map" aria-label="Карта уровней"><img src="/island.svg" width="36" height="36" alt=""><span><small>Карта</small>Уровень 6</span></a>
+    <button id="music" class="glass" aria-pressed="false" aria-label="Музыка"><svg><use href="#note"/></svg></button>
+    <button id="wallet" class="glass" aria-label="Котомани · Открыть магазин"><svg><use href="#money"/></svg><strong id="balance">10</strong></button>
+  </header>
+  <main>
+    <div id="heading"><h1>Комната кота</h1><p id="subtitle">Ставь таймер и зарабатывай котомани</p></div>
+    <div id="stage"><canvas id="room" aria-label="Комната кота в 3D. Потяни в сторону, чтобы повернуть комнату."></canvas>
+      <div id="notice" role="status" hidden></div>
+      <div id="loading">Зажигаем камин…</div>
+    </div>
+    <div id="dock">
+      <section class="glass" id="setup" aria-label="Таймер фокусировки">
+        <div id="choices" role="group" aria-label="Длительность">
+          <button data-minute="5" aria-pressed="true">5 <small>мин</small></button>
+          <button data-minute="10" aria-pressed="false">10 <small>мин</small></button>
+          <button data-minute="15" aria-pressed="false">15 <small>мин</small></button>
+          <button data-minute="0" aria-label="Свободный режим" aria-pressed="false">∞</button>
+        </div>
+        <button class="lime" id="start"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7Z" fill="currentColor"/></svg>Начать<span id="amount">+20</span><svg><use href="#money"/></svg></button>
+      </section>
+      <section class="glass" id="running" hidden>
+        <div><small id="label">До конца фокуса</small><strong id="digits" role="timer">05:00</strong></div>
+        <button id="stop">Завершить</button>
+        <button class="lime" id="claim" hidden>Забрать <span id="earned"></span><svg><use href="#money"/></svg></button>
+      </section>
+      <button class="gold" id="store"><svg><use href="#shop"/></svg>Котошоп</button>
+    </div>
+    <section class="glass" id="catalog" aria-label="Котошоп" hidden>
+      <div id="products" role="group" aria-label="Предпросмотр предметов"></div>
+      <div id="offer"><div><strong id="itemName"></strong><span id="details"></span></div>
+        <button id="buy" class="lime"></button>
+        <button id="exitShop" aria-label="Закрыть магазин">×</button>
+      </div>
+    </section>
+  </main>
+  <dialog aria-labelledby="question"><h2 id="question">Остановить таймер?</h2><p>За незавершённый сеанс котомани не начисляются.</p>
+    <form method="dialog"><button value="stop">Завершить</button><button class="lime" value="back" autofocus>Продолжить</button></form>
+  </dialog>
+</body></html>

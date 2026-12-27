@@ -11,7 +11,7 @@ const JUMP = 10.3
 const SPRING = 16
 const GLIDE_FALL = 2.2
 export const SLOW_RATE = .45
-const FOOT_RADIUS = .40
+export const FOOT_RADIUS = .40
 const LIP_HEIGHT = .14
 export const WEB_RANGE = 28
 export const webRange = () => WEB_RANGE
