@@ -3,7 +3,7 @@ param([string]$Jdk = $env:JAVA_HOME)
 
 $ErrorActionPreference = 'Stop'
 $dist = (Resolve-Path (Join-Path $PSScriptRoot '../dist')).Path
-foreach ($file in '.nojekyll','index.html','editor.html','game.js','editor.js') {
+foreach ($file in '.nojekyll','index.html','editor.html','game.js','editor.js','start.js','loading.css','load-stars.svg','load-hills.svg') {
     if (!(Test-Path -LiteralPath "$dist/$file")) { throw "Missing dist/$file. Run npm run build first." }
 }
 $cache = Join-Path $env:TEMP 'kubo-android-tools'

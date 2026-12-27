@@ -13,6 +13,7 @@ import {createScene} from './scene.js'
 import {previewMinutes} from './daylight.js'
 import {runnerColors} from './runner.js'
 import {controls} from './inputs.js'
+import {advanceURL} from './loading.js'
 
 const $=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
@@ -37,6 +38,7 @@ const panel=$('panel')
 let level,scene,inputs,self,me,ws,connected=false,failed=false,screen='',toastTimer,ranking=[]
 let frame=0,expect=0,sequence=0,lastSent=0,previous={},pending=[],residue=0,auth,waitFor=0
 let lastDraw=0
+let loading,departing=false
 const offset={x:0,y:0,z:0}
 const localGet=k=>{try{return localStorage.getItem('kubo.'+k)}catch{return null}}
 const localSet=(k,v)=>{try{localStorage.setItem('kubo.'+k,v)}catch{}}
@@ -96,7 +98,7 @@ const two=n=>String(n).padStart(2,'0')
 const digits=t=>two(Math.floor(t/60))+':'+two(Math.floor(t)%60)
 const fraction=t=>'.'+two(Math.floor(t*100)%100)
 const format=t=>digits(t)+fraction(t)
-const disabled=()=>!connected||panel.open||!!me?.finished
+const disabled=()=>!connected||loading.active||panel.open||!!me?.finished
 function toast(text){
   clearTimeout(toastTimer)
   $('message').textContent=text
@@ -131,12 +133,14 @@ function fail(reason){
   failed=true
   connected=false
   ws?.close()
+  loading.hide()
   $('status').hidden=true
   $('reason').textContent=reason
   show('error','Не удалось начать')
 }
 function menu(){if(!failed)me?.finished?show('results','Финиш!'):show('options','Пауза')}
 function back(){
+  if(loading?.active)return false
   if(libraryBack())return true
   if(failed){telegram?.close();return !standalone}
   if(panel.open)close()
@@ -294,6 +298,14 @@ function courseMenu(){
   show('courses','Выбери трассу')
 }
 $('course').onclick=$('choose').onclick=courseMenu
+$('list').onclick=e=>{
+  const link=e.target.closest('a')
+  if(!link||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
+  const id=Number(new URL(link.href).searchParams.get('level'))
+  const target=levels[id-1]||(id===4?training:orbit)
+  e.preventDefault()
+  travel(link.href,target.name)
+}
 $('my-levels').onclick=()=>openLibrary()
 
 function friends(){
@@ -343,6 +355,31 @@ $('invite').onclick=async()=>{
   await shareLink(levelLink(levelId,room)+mapHash,'Забег в KUBO Sky Run · '+level.name)
 }
 $('private').onclick=()=>{location.href='/?level='+levelId+'&room='+newRoom()}
+const following=builtIn&&!testing?levels[Number(levelId)]:null
+const nextURL=()=>advanceURL(Number(levelId)+1,room,standalone)
+function preloadNext(){
+  if(!following||navigator.connection?.saveData)return
+  const link=document.createElement('link')
+  link.rel='prefetch'
+  link.as='document'
+  link.href=nextURL()
+  document.head.append(link)
+}
+function travel(url,name){
+  if(departing)return
+  departing=true
+  inputs.clear()
+  panel.close()
+  loading.show(name)
+  // Paint the cover in the old document even when the destination is cached.
+  requestAnimationFrame(()=>setTimeout(()=>{location.href=url},0))
+}
+addEventListener('pageshow',event=>{
+  if(!event.persisted||!departing)return
+  departing=false
+  loading.hide()
+  if(me?.finished)show('results','Финиш!')
+})
 function finish(p){
   sound('finish')
   haptic('heavy')
@@ -351,11 +388,10 @@ function finish(p){
   if(p.elapsed<best)localSet(recordKey,p.elapsed)
   $('score').textContent=format(p.elapsed)
   $('detail').textContent=(p.elapsed<best?'Личный рекорд!':'Рекорд '+format(best))+' · Кольца '+p.coins.length+'/'+level.platforms.filter(hasCoin).length+' · Падения '+p.falls
-  const advance=builtIn&&Number(levelId)<levels.length
-  $('next').textContent=testing?'В конструктор':advance?'Следующая трасса':'Выбрать трассу'
+  $('next').textContent=testing?'В конструктор':following?'Следующая трасса':'Выбрать трассу'
   $('next').onclick=()=>{
     if(testing)location.href=editorURL
-    else if(advance)location.href='./?level='+(Number(levelId)+1)+(standalone?'':'&room='+room)
+    else if(following)travel(nextURL(),following.name)
     else courseMenu()
   }
   show('results','Финиш!')
@@ -466,11 +502,12 @@ function connect(){
       waitFor=sequence=0
       pending=[]
       connected=true
-      $('status').hidden=true
+      if(!loading.active)$('status').hidden=true
       if(screen==='results')close()
       if(panel.open)send({type:'pause',paused:true})
       if(data.players.find(p=>p.id===self)?.skin!==skin)send({type:'skin',skin})
       snapshot(data)
+      if(!lastDraw&&me)loading.step(4,'Рисуем первый кадр…')
       if(screen==='friends')friends()
     }else if(data.type==='state')snapshot(data)
   }
@@ -479,8 +516,9 @@ function connect(){
     connected=false
     inputs.clear()
     $('status').textContent='Восстанавливаем соединение…'
+    if(!lastDraw)loading.step(3,$('status').textContent)
     $('status').hidden=false
-    setTimeout(connect,1600)
+    setTimeout(()=>{if(!failed)connect()},1600)
   }
 }
 function speed(p){
@@ -512,7 +550,7 @@ function orbitHud(p){
 function render(now){
   const dt=frame?Math.min(.1,(now-frame)/1000):0
   frame=now
-  if(connected&&me){
+  if(connected&&me&&!departing){
     residue+=dt
     const input=inputs.read(scene.yaw,!expect&&!me.jumpHeld&&!waitFor&&!me.paused,residue>=TICK&&!waitFor&&!me.paused)
     const changed=previous.x!==input.x||previous.z!==input.z
@@ -569,7 +607,14 @@ function render(now){
     const idle=ranking.length===1&&!pose.started&&!input.jump
     const delay=scene.waving?0:panel.open?100:idle?31:0
     if(!document.hidden&&(!lastDraw||now-lastDraw>=delay)){
-      scene.draw(lastDraw?Math.min(.12,(now-lastDraw)/1000):dt,now/1000,self,pose)
+      if(!lastDraw){
+        try{scene.draw(dt,now/1000,self,pose)}
+        catch(error){console.error(error);return fail('Не удалось нарисовать трассу. Перезапустите игру.')}
+        loading.ready(()=>{
+          if(connected)$('status').hidden=true
+          preloadNext()
+        })
+      }else scene.draw(Math.min(.12,(now-lastDraw)/1000),now/1000,self,pose)
       if(skin==='spider'&&!disabled())inputs.aim.preview()
       lastDraw=now
     }
@@ -585,7 +630,9 @@ function stopInput(){
   expect=0
   send({type:'input',...previous,seq})
 }
-async function boot(){
+export async function boot(loader){
+  loading=loader
+  loading.step(1,'Собираем трассу…',practice?training.name:sphere?orbit.name:builtIn?levels[Number(levelId)-1].name:'Своя трасса')
   if(!practice&&!sphere&&!builtIn&&!(standalone?mapToken:/^[0-9a-f]{10}$/.test(levelId)))return fail('Проверьте ссылку на трассу.')
   if(practice)level=training
   else if(sphere)level=orbit
@@ -594,12 +641,13 @@ async function boot(){
     try{level=decodeMap(mapToken)}catch{return fail('Ссылка на трассу повреждена.')}
   }
   else {
-    const response=await fetch('/api/levels/'+levelId)
+    const response=await fetch('/api/levels/'+levelId,{signal:AbortSignal.timeout(15000)})
     const result=await response.json()
     if(!response.ok)return fail(result.error)
     level=result.level
   }
   level=playableLevel(level)
+  loading.step(2,'Строим мир…',level.name)
   selectMusic(level.theme)
   $('number').textContent=practice?'Паркур':testing?'Проверка':builtIn||sphere?'Уровень '+levelId:'Своя трасса'
   if(preview!==null)$('number').textContent='Тест · '+two(Math.floor(preview/60))+':'+two(preview%60)
@@ -610,6 +658,7 @@ async function boot(){
   $('course').querySelector('img').style.filter=['none','hue-rotate(110deg)','hue-rotate(-65deg)'][level.theme]
   try{
     const orbitWorld=sphere?(await import('./orbit-world.js')).buildOrbit:null
+    if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
     scene=createScene($('view'),level,preview===null?null:preview/60,orbitWorld)
   }
   catch(e){console.error(e);return fail('Для игры нужен WebGL 2. Проверьте аппаратное ускорение и обновите браузер.')}
@@ -628,12 +677,13 @@ async function boot(){
     telegram.onEvent('activated',()=>{tgActive=true;visibility()})
   }
   visibility()
+  loading.step(3,standalone?'Готовим героя…':'Подключаемся к забегу…')
   if(standalone){
     self=1
     me=createPlayer(level)
     connected=true
     localSnapshot()
-    $('status').hidden=true
+    loading.step(4,'Рисуем первый кадр…')
     $('party').title='Поделиться трассой'
     $('party').setAttribute('aria-label',$('party').title)
     $('party').innerHTML='<svg><use href="#share"/></svg>'
@@ -648,4 +698,3 @@ async function boot(){
   }
   requestAnimationFrame(render)
 }
-boot().catch(e=>{console.error(e);fail('Не удалось загрузить игру. Проверьте соединение.')})

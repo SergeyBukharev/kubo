@@ -7,7 +7,7 @@ const out=solo?'dist':'build'
 mkdirSync(out+'/vendor/fonts',{recursive:true})
 for(const old of readdirSync(out))if(/^chunk-[A-Z0-9]+\.js(\.gz)?$/.test(old))unlinkSync(out+'/'+old)
 const result=await build({
-  entryPoints:['public/game.js','public/editor.js'],outdir:out,bundle:true,
+  entryPoints:['public/start.js','public/game.js','public/editor.js'],outdir:out,bundle:true,
   splitting:true,chunkNames:'chunk-[hash]',format:'esm',target:'es2022',minify:true,metafile:true,
   define:{'globalThis.KUBO_STANDALONE':String(solo)}
 })
